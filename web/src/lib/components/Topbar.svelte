@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { ChevronRight, CircleHelp, RefreshCw } from "lucide-svelte";
+  import { CircleHelp, RefreshCw } from "lucide-svelte";
   import { tick } from "svelte";
-  import { router, type RouteSection } from "../router/router.svelte";
+  import { router } from "../router/router.svelte";
   import { daemon } from "../stores/daemon.svelte";
   import { isResourceSection, resources } from "../stores/resources.svelte";
   import { search } from "../stores/search.svelte";
@@ -15,14 +15,6 @@
 
   let { onopenshortcuts }: Props = $props();
 
-  const labels: Record<RouteSection, string> = {
-    containers: "Contenedores",
-    images: "Imágenes",
-    volumes: "Volúmenes",
-    settings: "Ajustes",
-    about: "Acerca de",
-  };
-
   const placeholders: Record<"containers" | "images" | "volumes", string> = {
     containers: "Buscar contenedores",
     images: "Buscar imágenes",
@@ -30,10 +22,8 @@
   };
 
   const section = $derived(router.route.section);
-  const label = $derived(labels[section]);
   const searchSection = $derived(isResourceSection(section) ? section : null);
   const canSearch = $derived(searchSection !== null);
-  const detail = $derived(router.route.id);
 
   function refresh(): void {
     if (isResourceSection(section)) {
@@ -55,16 +45,6 @@
 </script>
 
 <header class="topbar">
-  {#if detail}
-    <div class="topbar__heading">
-      <nav class="topbar__breadcrumb" aria-label="Ruta de navegación">
-        <a href={`#/${section}`}>{label}</a>
-        <ChevronRight class="icon icon--xs" aria-hidden="true" />
-        <span class="truncate">{detail.length > 18 ? `${detail.slice(0, 18)}...` : detail}</span>
-      </nav>
-    </div>
-  {/if}
-
   {#if searchSection}
     <div class="topbar__search">
       <SearchField
@@ -117,29 +97,6 @@
     box-shadow: inset 0 1px 0 var(--color-border-strong);
   }
 
-  .topbar__heading {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-  }
-
-  .topbar__breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-width: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .topbar__breadcrumb a {
-    color: var(--color-text-muted);
-  }
-
-  .topbar__breadcrumb a:hover {
-    color: var(--color-text);
-  }
-
   .topbar__search {
     flex: 1 1 12rem;
     min-width: 0;
@@ -154,10 +111,6 @@
   }
 
   @media (max-width: 760px) {
-    .topbar__breadcrumb {
-      display: none;
-    }
-
     .topbar__search {
       flex-basis: 8rem;
     }
