@@ -1,2 +1,64 @@
 @import "./lib/styles/tokens.css";
 @import "./lib/styles/base.css";
+
+/*
+ * Transición de tema: solo mientras <html> lleva la clase que pone el store
+ * (la retira a los 200 ms). Con movimiento reducido no hay transición.
+ */
+:root.theme-transition,
+:root.theme-transition *,
+:root.theme-transition *::before,
+:root.theme-transition *::after {
+  transition-property: color, background-color, border-color, fill, stroke !important;
+  transition-duration: var(--duration-base) !important;
+  transition-timing-function: var(--ease-standard) !important;
+  transition-delay: 0s !important;
+}
+
+/* Ajuste manual de transparencia: materiales opacos y sin desenfoque. */
+:root[data-transparency="reduced"] {
+  --material-sidebar-bg: var(--color-surface-1);
+  --material-topbar-bg: var(--color-surface-1);
+  --material-blur: 0px;
+  --material-saturate: 1;
+}
+
+/* Ajuste manual de contraste: mismos valores que la preferencia del sistema. */
+:root[data-contrast="more"] {
+  --color-border: rgba(255, 255, 255, 0.24);
+  --color-border-strong: rgba(255, 255, 255, 0.4);
+  --color-text-muted: #c3cad4;
+  --color-text-subtle: #a7b0bd;
+  --color-field-border: var(--color-border);
+  --color-field-border-hover: var(--color-border-strong);
+  --focus-ring-width: 3px;
+}
+
+:root[data-theme="light"][data-contrast="more"] {
+  --color-border: rgba(16, 24, 40, 0.3);
+  --color-border-strong: rgba(16, 24, 40, 0.45);
+  --color-text-muted: #344054;
+  --color-text-subtle: #475467;
+}
+
+/* Ajuste manual de movimiento: sin animaciones decorativas, solo opacidad corta. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-property: opacity !important;
+  transition-duration: var(--duration-fast) !important;
+  transition-timing-function: var(--ease-standard) !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* Con movimiento reducido, el cambio de tema no transiciona nada. */
+:root[data-motion="reduced"].theme-transition,
+:root[data-motion="reduced"].theme-transition *,
+:root[data-motion="reduced"].theme-transition *::before,
+:root[data-motion="reduced"].theme-transition *::after {
+  transition: none !important;
+}

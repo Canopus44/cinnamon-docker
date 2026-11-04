@@ -1,9 +1,12 @@
+/* Reset y base global. Todo color y medida sale de tokens.css. */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+* {
   margin: 0;
-  padding: 0;
 }
 
 html,
@@ -12,16 +15,22 @@ body,
   height: 100%;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   font-weight: var(--weight-regular);
-  line-height: var(--leading-normal);
+  line-height: var(--leading-base);
   letter-spacing: var(--tracking-normal);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  overflow: hidden;
 }
 
 button,
@@ -33,18 +42,45 @@ textarea {
 }
 
 button {
-  background: none;
+  padding: 0;
   border: 0;
+  background: none;
   cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
 }
 
 a {
   color: var(--color-accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+dialog {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 ::selection {
@@ -54,22 +90,31 @@ a {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-border-strong) transparent;
+  scrollbar-color: var(--color-scrollbar-thumb) transparent;
 }
 
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--color-border-strong);
-  border: 2px solid transparent;
-  border-radius: var(--radius-full);
-  background-clip: content-box;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
 }
 
 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: var(--radius-full);
+  background: var(--color-scrollbar-thumb);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-scrollbar-thumb-hover);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
@@ -91,11 +136,48 @@ a {
   letter-spacing: var(--tracking-normal);
 }
 
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
 .truncate {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.scroll-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black var(--scroll-fade-size),
+    black calc(100% - var(--scroll-fade-size)),
+    transparent 100%
+  );
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+  vertical-align: middle;
+}
+
+.icon--xs {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.icon--sm {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.icon--lg {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -107,6 +189,12 @@ a {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  .skeleton,
+  .spinner,
+  .progress__fill--indeterminate {
+    animation: none !important;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -114,25 +202,5 @@ a {
   *::before,
   *::after {
     backdrop-filter: none !important;
-  }
-}
-
-@media (prefers-contrast: more) {
-  :root {
-    --color-border: rgba(255, 255, 255, 0.24);
-    --color-border-strong: rgba(255, 255, 255, 0.4);
-    --color-text-muted: #c3cad4;
-    --color-text-subtle: #a7b0bd;
-  }
-
-  :root[data-theme="light"] {
-    --color-border: rgba(16, 24, 40, 0.3);
-    --color-border-strong: rgba(16, 24, 40, 0.45);
-    --color-text-muted: #344054;
-    --color-text-subtle: #475467;
-  }
-
-  :focus-visible {
-    outline-width: 3px;
   }
 }

@@ -1,170 +1,217 @@
 <script lang="ts">
-  import { invoke } from "@tauri-apps/api/core";
-  import { onMount } from "svelte";
+  import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+  import { onMount, tick } from "svelte";
+  import type { DaemonConnectionPayload, DaemonStatus, DockerEvent } from "./lib/api/types";
+  import AppShell from "./lib/components/AppShell.svelte";
+  import ShortcutsDialog from "./lib/components/ShortcutsDialog.svelte";
+  import Toaster from "./lib/components/Toaster.svelte";
+  import { router } from "./lib/router/router.svelte";
+  import AboutScreen from "./lib/screens/AboutScreen.svelte";
+  import ContainerDetailScreen from "./lib/screens/ContainerDetailScreen.svelte";
+  import ContainersScreen from "./lib/screens/ContainersScreen.svelte";
+  import ImageDetailScreen from "./lib/screens/ImageDetailScreen.svelte";
+  import ImagesScreen from "./lib/screens/ImagesScreen.svelte";
+  import SettingsScreen from "./lib/screens/SettingsScreen.svelte";
+  import VolumeDetailScreen from "./lib/screens/VolumeDetailScreen.svelte";
+  import VolumesScreen from "./lib/screens/VolumesScreen.svelte";
+  import { daemon } from "./lib/stores/daemon.svelte";
+  import { isResourceSection, resources } from "./lib/stores/resources.svelte";
+  import { search } from "./lib/stores/search.svelte";
+  import { settings } from "./lib/stores/settings.svelte";
 
-  type AppInfo = {
-    name: string;
-    version: string;
-    tauriVersion: string;
-  };
+  const fallbackInterval = 10_000;
+  const refreshEvery = 3;
+  const eventDebounce = 120;
 
-  const sections = [
-    { id: "containers", label: "Contenedores" },
-    { id: "images", label: "Imágenes" },
-    { id: "volumes", label: "Volúmenes" },
-    { id: "settings", label: "Ajustes" },
-  ] as const;
+  let shortcutsOpen = $state(false);
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+  let unlisteners: UnlistenFn[] = [];
+  let disposed = false;
 
-  type SectionId = (typeof sections)[number]["id"];
+  const section = $derived(router.route.section);
+  const detail = $derived(router.route.id !== null);
 
-  let active = $state<SectionId>("containers");
-  let info = $state<AppInfo | null>(null);
-  let loadError = $state<string | null>(null);
-
-  const activeLabel = $derived(sections.find((section) => section.id === active)?.label ?? "");
-
-  onMount(async () => {
-    try {
-      info = await invoke<AppInfo>("app_info");
-    } catch (error) {
-      loadError = error instanceof Error ? error.message : String(error);
+  function refreshActive(): void {
+    if (isResourceSection(section)) {
+      if (daemon.isRunning) void resources.refresh(section);
+      else void daemon.retry();
+      return;
     }
+    void daemon.refresh(true);
+  }
+
+  function onDockerEvent(): void {
+    if (refreshTimer !== null) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      const active = router.route.section;
+      if (isResourceSection(active)) void resources.refresh(active);
+    }, eventDebounce);
+  }
+
+  function isEditable(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    if (target.isContentEditable) return true;
+    return target.closest("input, textarea, select, [contenteditable='true']") !== null;
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    const mod = event.ctrlKey || event.metaKey;
+
+    if (event.key === "Escape") {
+      if (shortcutsOpen) {
+        event.preventDefault();
+        shortcutsOpen = false;
+        return;
+      }
+      if (document.querySelector("dialog[open], [data-popover-open]")) return;
+      if (router.route.id !== null) {
+        event.preventDefault();
+        router.navigate(`#/${router.route.section}`);
+      }
+      return;
+    }
+
+    if (shortcutsOpen || isEditable(event.target)) return;
+
+    if (mod && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (!isResourceSection(router.route.section)) router.navigate("#/containers");
+      search.focus();
+      return;
+    }
+
+    if (mod && event.key.toLowerCase() === "r") {
+      event.preventDefault();
+      refreshActive();
+      return;
+    }
+
+    if (mod || event.altKey) return;
+
+    if (event.key === "?") {
+      event.preventDefault();
+      shortcutsOpen = true;
+      return;
+    }
+
+    if (event.key === "1") {
+      router.navigate("#/containers");
+      return;
+    }
+
+    if (event.key === "2") {
+      router.navigate("#/images");
+      return;
+    }
+
+    if (event.key === "3") {
+      router.navigate("#/volumes");
+    }
+  }
+
+  function register(registration: Promise<UnlistenFn>): void {
+    void registration
+      .then((unlisten) => {
+        if (disposed) unlisten();
+        else unlisteners.push(unlisten);
+      })
+      .catch(() => {
+        // Sin runtime de Tauri (por ejemplo, una vista previa en el navegador) no hay eventos.
+      });
+  }
+
+  let fallbackTicks = 0;
+
+  onMount(() => {
+    settings.apply();
+    void daemon.refresh();
+
+    register(listen<DockerEvent>("docker://event", () => onDockerEvent()));
+    register(
+      listen<DaemonStatus>("daemon://status", (event) => daemon.apply(event.payload)),
+    );
+    register(listen("daemon://connected", () => void daemon.refresh(true)));
+    register(
+      listen<DaemonConnectionPayload>("daemon://disconnected", () => void daemon.refresh(true)),
+    );
+
+    fallbackTimer = setInterval(() => {
+      fallbackTicks += 1;
+      if (!daemon.isRunning) {
+        void daemon.retry();
+        return;
+      }
+      if (fallbackTicks % refreshEvery !== 0) return;
+      if (document.visibilityState !== "visible") return;
+      const active = router.route.section;
+      if (isResourceSection(active)) void resources.refresh(active);
+    }, fallbackInterval);
+
+    window.addEventListener("keydown", onKeydown);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener("keydown", onKeydown);
+      for (const unlisten of unlisteners) unlisten();
+      unlisteners = [];
+      if (refreshTimer !== null) {
+        clearTimeout(refreshTimer);
+        refreshTimer = null;
+      }
+      if (fallbackTimer !== null) {
+        clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+  });
+
+  $effect(() => {
+    router.route.section;
+    router.route.id;
+    router.route.tab;
+    void tick().then(() => {
+      const main = document.getElementById("main-content");
+      if (!main) return;
+      const heading = main.querySelector<HTMLElement>("h1");
+      if (heading) {
+        if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+        main.scrollTop = 0;
+        return;
+      }
+      main.focus({ preventScroll: true });
+      main.scrollTop = 0;
+    });
   });
 </script>
 
-<div class="shell">
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="brand__name truncate">Docker Cinnamon</span>
-    </div>
-
-    <nav class="nav" aria-label="Secciones">
-      {#each sections as section}
-        <button
-          type="button"
-          class="nav__item"
-          class:nav__item--active={section.id === active}
-          aria-current={section.id === active ? "page" : undefined}
-          onclick={() => (active = section.id)}
-        >
-          {section.label}
-        </button>
-      {/each}
-    </nav>
-  </aside>
-
-  <header class="topbar">
-    <h1 class="topbar__title truncate">{activeLabel}</h1>
-
-    {#if info}
-      <p class="topbar__meta mono truncate">
-        {info.name} {info.version} · Tauri {info.tauriVersion}
-      </p>
-    {:else if loadError}
-      <p class="topbar__error" role="alert">
-        No se pudo leer la información de la app: {loadError}
-      </p>
+<AppShell onopenshortcuts={() => (shortcutsOpen = true)}>
+  {#if section === "containers"}
+    {#if detail}
+      <ContainerDetailScreen />
+    {:else}
+      <ContainersScreen />
     {/if}
-  </header>
+  {:else if section === "images"}
+    {#if detail}
+      <ImageDetailScreen />
+    {:else}
+      <ImagesScreen />
+    {/if}
+  {:else if section === "volumes"}
+    {#if detail}
+      <VolumeDetailScreen />
+    {:else}
+      <VolumesScreen />
+    {/if}
+  {:else if section === "settings"}
+    <SettingsScreen />
+  {:else if section === "about"}
+    <AboutScreen />
+  {/if}
+</AppShell>
 
-  <main class="content" aria-label={activeLabel}></main>
-</div>
-
-<style>
-  .shell {
-    display: grid;
-    grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
-    grid-template-rows: var(--layout-topbar-height) minmax(0, 1fr);
-    grid-template-areas:
-      "sidebar topbar"
-      "sidebar content";
-    height: 100%;
-    background: var(--color-bg);
-  }
-
-  .sidebar {
-    grid-area: sidebar;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    padding: var(--space-4) var(--space-3);
-    background: var(--color-surface-1);
-    border-right: var(--border-width) solid var(--color-border);
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    min-height: var(--layout-row-height);
-    padding: 0 var(--space-2);
-  }
-
-  .brand__name {
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-tight);
-  }
-
-  .nav {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .nav__item {
-    display: flex;
-    align-items: center;
-    min-height: var(--layout-row-height);
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-sm);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    text-align: left;
-    transition:
-      background var(--duration-fast) var(--ease-standard),
-      color var(--duration-fast) var(--ease-standard);
-  }
-
-  .nav__item:hover {
-    background: var(--color-surface-2);
-    color: var(--color-text);
-  }
-
-  .nav__item--active {
-    background: var(--color-surface-2);
-    color: var(--color-text);
-  }
-
-  .topbar {
-    grid-area: topbar;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    padding: 0 var(--space-6);
-    background: var(--color-surface-1);
-    border-bottom: var(--border-width) solid var(--color-border);
-  }
-
-  .topbar__title {
-    font-size: var(--text-lg);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-tight);
-  }
-
-  .topbar__meta {
-    color: var(--color-text-subtle);
-  }
-
-  .topbar__error {
-    color: var(--color-danger);
-    font-size: var(--text-sm);
-  }
-
-  .content {
-    grid-area: content;
-    padding: var(--space-6);
-    overflow: auto;
-  }
-</style>
+<Toaster />
+<ShortcutsDialog bind:open={shortcutsOpen} />

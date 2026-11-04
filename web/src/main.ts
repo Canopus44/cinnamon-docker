@@ -8,4 +8,10 @@ if (!target) {
   throw new Error("Falta el nodo #app en index.html");
 }
 
-mount(App, { target });
+if (import.meta.env.DEV && location.search.includes("kit")) {
+  void import("./dev/KitchenSink.svelte").then(({ default: KitchenSink }) => {
+    mount(KitchenSink, { target });
+  });
+} else {
+  mount(App, { target });
+}
