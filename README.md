@@ -32,15 +32,18 @@ Cinnamon y **cualquier** contenedor o proyecto del daemon, sin terminal.
   60 s y la salida se limita a 1 MiB.
 - **Resumen arriba**: CPU total, RAM total y contenedores; métricas cada 5 s
   por defecto (configurable en Ajustes).
-- **Ajustes en caliente** (botón en el header): ruta del compose, refresco de
-  contenedores (1–60 s), métricas (2–120 s) y efecto 3D. Se guardan en
-  `~/.config/cinnamon-docker/settings.json`.
+- **Ajustes en caliente** (botón en el header, atajo `Ctrl+,`): ruta del
+  compose, refresco de contenedores (1–60 s), métricas (2–120 s), cristal
+  líquido y efecto 3D. Se guardan en `~/.config/cinnamon-docker/settings.json`.
 - **Bandeja SNI**: Abrir panel, Iniciar/Detener motor, Refrescar,
   Levantar/Apagar proyecto seleccionado, Salir. Cerrar la ventana la oculta en
   la bandeja; si no hay bandeja disponible, la ventana cierra con normalidad.
 - **Tema claro/oscuro estilo iOS 2026** con selector en el header y efecto 3D
   sutil en botones, tarjetas y paneles (apagable en Ajustes); la preferencia de
   tema queda persistida.
+- **Cristal líquido** en el header, el panel de actividad y los modales:
+  superficies translúcidas con filo especular, reflejo que sigue al puntero y
+  barrido de luz al arrancar o al cambiar de tema (apagable en Ajustes).
 - **Panel de actividad lateral redimensionable** con Copiar, Limpiar y
   auto-scroll.
 - **CLI** para scripts: `--status`, `--containers`, `--help`.

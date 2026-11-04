@@ -81,7 +81,12 @@ usa `async-io` internamente.
 ## Tema claro/oscuro
 
 - `ThemeMode` (`Light`/`Dark`) + `Palette` con tokens (`bg`, `surface`, `card`,
-  `text`, `muted`, `accent`, semánticos, sombras y gradiente).
+  `text`, `muted`, `accent`, semánticos, sombras y gradiente). La paleta sigue
+  teoría del color: familia fría análoga alrededor del teal de marca
+  (acento ~170°, ok ~155°, info ~205°) y familia cálida complementaria
+  (warn canela ~22°, err rosa ~352°); el gradiente de fondo es un duotono de
+  temperatura (menta frío arriba, crema cálida abajo) que alimenta el cristal.
+  Los tests `contraste_wcag_*` vigilan 4.5:1 en ambos temas.
 - `CURRENT_MODE: AtomicU8` y `pal()` evitan pasar la paleta por cada función de
   dibujo. Es seguro porque sólo lo lee el hilo de UI; los tests usan
   `palette_for(mode)` directamente.
@@ -90,6 +95,12 @@ usa `async-io` internamente.
 - `paint_window_background` pinta un gradiente vertical de dos colores con un
   `Mesh` de 4 vértices/2 triángulos en `LayerId::background()`; los paneles usan
   superficies semitransparentes. No hay blur real en egui.
+- El **cristal líquido** (header, panel de actividad y modales) se simula con
+  rellenos translúcidos (`glass`/`glass_modal`), filos especulares
+  (`paint_glass_details`), un reflejo que sigue al puntero (`paint_glass_sheen`)
+  y un barrido de luz de una pasada (`paint_glass_sweep`) al arrancar o cambiar
+  de tema. `GLASS_ENABLED` lo apaga en caliente desde Ajustes; las tarjetas del
+  contenido siguen sólidas (el cristal es solo de la capa funcional).
 - Persistencia: `~/.config/cinnamon-docker/theme` (respeta `XDG_CONFIG_HOME`),
   una línea `light`/`dark`; errores de I/O caen en claro. El toggle del header
   aplica y guarda el cambio.
@@ -165,7 +176,7 @@ contenedor `sh -lc` permite pipes, redirecciones y variables.
 
 ## Ajustes en runtime
 
-`Settings` (`compose`, `refresh_secs`, `stats_secs`, `depth`) se carga de
+`Settings` (`compose`, `refresh_secs`, `stats_secs`, `depth`, `glass`) se carga de
 `$XDG_CONFIG_HOME/cinnamon-docker/settings.json` al crear `App`. Al guardar:
 `set_compose_file` actualiza el `RwLock` que usa `compose()`, `set_depth_enabled`
 cambia el flag de dibujo y `save_settings` escribe JSON indentado. Un fallo de

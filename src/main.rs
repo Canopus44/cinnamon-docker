@@ -141,48 +141,70 @@ struct Palette {
     /// Sombra suave de tarjetas: más marcada en oscuro, donde el borde solo no
     /// separa la superficie del fondo.
     card_shadow: egui::Color32,
+    /// Relleno translúcido del cristal de barras; neutro, recoge el color del
+    /// fondo que deja ver (Liquid Glass no tiene color propio).
+    glass: egui::Color32,
+    /// Cristal de modales y del panel de actividad: más opaco porque sostienen
+    /// mucho texto (variante regular del material, sin blur real en egui).
+    glass_modal: egui::Color32,
+    /// Canto interior que atrapa la luz en el borde del cristal.
+    glass_edge: egui::Color32,
     gradient_top: egui::Color32,
     gradient_bottom: egui::Color32,
 }
 
+// Paleta con teoría del color: familia fría análoga alrededor del teal de marca
+// (hue ~170°: acento teal, ok menta ~155°, info azur ~205°) y familia cálida
+// complementaria (warn canela ~22°, err rosa ~352°), el contrapunto cálido del
+// punto naranja del icono y del nombre "Cinnamon". Neutros ligeramente teñidos
+// de verde frío para que claro y oscuro respiren la marca. 60-30-10: neutros /
+// familia teal / acento cálido.
 const LIGHT_PALETTE: Palette = Palette {
-    bg: egui::Color32::from_rgb(0xF2, 0xF2, 0xF7),
+    bg: egui::Color32::from_rgb(0xEF, 0xF3, 0xF1),
     surface: egui::Color32::from_rgba_unmultiplied_const(255, 255, 255, 236),
     card: egui::Color32::from_rgb(0xFF, 0xFF, 0xFF),
-    hover: egui::Color32::from_rgb(0xE8, 0xE8, 0xED),
-    border: egui::Color32::from_rgb(0xD1, 0xD1, 0xD6),
-    text: egui::Color32::from_rgb(0x1C, 0x1C, 0x1E),
-    muted: egui::Color32::from_rgb(0x6C, 0x6C, 0x70),
+    hover: egui::Color32::from_rgb(0xE4, 0xED, 0xE9),
+    border: egui::Color32::from_rgb(0xD5, 0xDC, 0xD9),
+    text: egui::Color32::from_rgb(0x16, 0x20, 0x1D),
+    muted: egui::Color32::from_rgb(0x5E, 0x6B, 0x68),
     accent: egui::Color32::from_rgb(0x0A, 0x7C, 0x6B),
     on_accent: egui::Color32::from_rgb(0xFF, 0xFF, 0xFF),
-    info: egui::Color32::from_rgb(0x00, 0x66, 0xCC),
-    ok: egui::Color32::from_rgb(0x24, 0x8A, 0x3D),
-    warn: egui::Color32::from_rgb(0xB2, 0x50, 0x00),
-    err: egui::Color32::from_rgb(0xD7, 0x00, 0x15),
+    info: egui::Color32::from_rgb(0x0A, 0x70, 0xB8),
+    ok: egui::Color32::from_rgb(0x17, 0x7A, 0x48),
+    warn: egui::Color32::from_rgb(0xAF, 0x4E, 0x27),
+    err: egui::Color32::from_rgb(0xC6, 0x28, 0x3C),
     shadow: egui::Color32::from_rgba_unmultiplied_const(0, 0, 0, 26),
     card_shadow: egui::Color32::from_rgba_unmultiplied_const(0, 0, 0, 18),
-    gradient_top: egui::Color32::from_rgb(0xEA, 0xF7, 0xF4),
-    gradient_bottom: egui::Color32::from_rgb(0xF2, 0xF2, 0xF7),
+    glass: egui::Color32::from_rgba_unmultiplied_const(255, 255, 255, 168),
+    glass_modal: egui::Color32::from_rgba_unmultiplied_const(251, 253, 252, 246),
+    glass_edge: egui::Color32::from_rgba_unmultiplied_const(255, 255, 255, 120),
+    // Duotono de temperatura: menta fría arriba, crema cálida abajo; el cristal
+    // del header recoge el frío y el panel de actividad el cálido.
+    gradient_top: egui::Color32::from_rgb(0xDE, 0xF0, 0xE9),
+    gradient_bottom: egui::Color32::from_rgb(0xF5, 0xF2, 0xEC),
 };
 
 const DARK_PALETTE: Palette = Palette {
-    bg: egui::Color32::from_rgb(0x0B, 0x0F, 0x12),
+    bg: egui::Color32::from_rgb(0x0A, 0x0F, 0x12),
     surface: egui::Color32::from_rgba_unmultiplied_const(21, 27, 31, 242),
-    card: egui::Color32::from_rgb(0x1C, 0x24, 0x29),
-    hover: egui::Color32::from_rgb(0x23, 0x2D, 0x33),
-    border: egui::Color32::from_rgb(0x2C, 0x36, 0x3C),
-    text: egui::Color32::from_rgb(0xF5, 0xF7, 0xFA),
-    muted: egui::Color32::from_rgb(0x9A, 0xA6, 0xAD),
+    card: egui::Color32::from_rgb(0x18, 0x22, 0x27),
+    hover: egui::Color32::from_rgb(0x22, 0x32, 0x3A),
+    border: egui::Color32::from_rgb(0x2A, 0x3A, 0x41),
+    text: egui::Color32::from_rgb(0xF2, 0xF6, 0xF4),
+    muted: egui::Color32::from_rgb(0xA3, 0xB0, 0xAC),
     accent: egui::Color32::from_rgb(0x2D, 0xD4, 0xBF),
     on_accent: egui::Color32::from_rgb(0x06, 0x23, 0x1F),
-    info: egui::Color32::from_rgb(0x64, 0xD2, 0xFF),
-    ok: egui::Color32::from_rgb(0x30, 0xD1, 0x58),
-    warn: egui::Color32::from_rgb(0xFF, 0xD6, 0x0A),
-    err: egui::Color32::from_rgb(0xFF, 0x45, 0x3A),
+    info: egui::Color32::from_rgb(0x5C, 0xC8, 0xF2),
+    ok: egui::Color32::from_rgb(0x3B, 0xD6, 0x8A),
+    warn: egui::Color32::from_rgb(0xFF, 0xA4, 0x6E),
+    err: egui::Color32::from_rgb(0xFF, 0x5B, 0x52),
     shadow: egui::Color32::from_rgba_unmultiplied_const(0, 0, 0, 160),
     card_shadow: egui::Color32::from_rgba_unmultiplied_const(0, 0, 0, 60),
-    gradient_top: egui::Color32::from_rgb(0x0E, 0x1A, 0x1C),
-    gradient_bottom: egui::Color32::from_rgb(0x0B, 0x0F, 0x12),
+    glass: egui::Color32::from_rgba_unmultiplied_const(18, 24, 28, 212),
+    glass_modal: egui::Color32::from_rgba_unmultiplied_const(25, 33, 38, 248),
+    glass_edge: egui::Color32::from_rgba_unmultiplied_const(255, 255, 255, 24),
+    gradient_top: egui::Color32::from_rgb(0x0E, 0x1C, 0x20),
+    gradient_bottom: egui::Color32::from_rgb(0x0A, 0x0E, 0x11),
 };
 
 /// Colores de marca: el mismo degradado y motivos del icono instalado, sin
@@ -205,6 +227,17 @@ fn depth_enabled() -> bool {
 
 fn set_depth_enabled(on: bool) {
     DEPTH_ENABLED.store(on, Ordering::Relaxed);
+}
+
+/// Cristal líquido en barras y modales; Ajustes lo cambia en caliente.
+static GLASS_ENABLED: AtomicBool = AtomicBool::new(true);
+
+fn glass_enabled() -> bool {
+    GLASS_ENABLED.load(Ordering::Relaxed)
+}
+
+fn set_glass_enabled(on: bool) {
+    GLASS_ENABLED.store(on, Ordering::Relaxed);
 }
 
 fn palette_for(mode: ThemeMode) -> &'static Palette {
@@ -282,6 +315,8 @@ struct Settings {
     stats_secs: u64,
     /// Efecto 3D en botones y tarjetas.
     depth: bool,
+    /// Cristal líquido en barras y modales.
+    glass: bool,
 }
 
 impl Default for Settings {
@@ -291,6 +326,7 @@ impl Default for Settings {
             refresh_secs: DEFAULT_REFRESH_SECS,
             stats_secs: DEFAULT_STATS_SECS,
             depth: true,
+            glass: true,
         }
     }
 }
@@ -312,6 +348,9 @@ fn parse_settings(text: &str) -> Settings {
     }
     if let Some(b) = v.get("depth").and_then(|x| x.as_bool()) {
         s.depth = b;
+    }
+    if let Some(b) = v.get("glass").and_then(|x| x.as_bool()) {
+        s.glass = b;
     }
     s
 }
@@ -336,6 +375,7 @@ fn save_settings(s: &Settings) {
         "refresh_secs": s.refresh_secs,
         "stats_secs": s.stats_secs,
         "depth": s.depth,
+        "glass": s.glass,
     });
     let _ = std::fs::write(path, format!("{body:#}\n"));
 }
@@ -627,7 +667,9 @@ fn depth_surface(
     let fill = if !enabled {
         mix(pal().card, pal().muted, 0.10)
     } else if hovered {
-        mix(fill, egui::Color32::WHITE, 0.08)
+        // Aclarado mínimo: mantiene el texto del botón sobre 4.5:1 al pasar
+        // el puntero por encima.
+        mix(fill, egui::Color32::WHITE, 0.05)
     } else {
         fill
     };
@@ -715,6 +757,95 @@ fn paint_bevel(painter: &egui::Painter, rect: egui::Rect, radius: f32) {
     );
 }
 
+/// Detalles del cristal sobre una superficie ya rellena con `glass`: línea
+/// especular arriba, sombra interior abajo y canto que atrapa la luz. egui no
+/// ofrece blur de fondo, así que el material se simula con translucidez y
+/// estos filos; las líneas caen en el margen interior y no tapan contenido.
+fn paint_glass_details(painter: &egui::Painter, rect: egui::Rect, radius: f32) {
+    if !glass_enabled() {
+        return;
+    }
+    let dark = current_mode() == ThemeMode::Dark;
+    let inset = (radius + 2.0).min(rect.width() * 0.45);
+    if rect.width() <= inset * 2.0 {
+        return;
+    }
+    painter.line_segment(
+        [
+            egui::pos2(rect.left() + inset, rect.top() + 1.5),
+            egui::pos2(rect.right() - inset, rect.top() + 1.5),
+        ],
+        egui::Stroke::new(1.5, tint(egui::Color32::WHITE, if dark { 30 } else { 110 })),
+    );
+    painter.line_segment(
+        [
+            egui::pos2(rect.left() + inset, rect.bottom() - 1.0),
+            egui::pos2(rect.right() - inset, rect.bottom() - 1.0),
+        ],
+        egui::Stroke::new(1.0, tint(egui::Color32::BLACK, if dark { 70 } else { 12 })),
+    );
+    painter.rect_stroke(
+        rect,
+        radius,
+        egui::Stroke::new(1.0, pal().glass_edge),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// Reflejo especular que sigue al puntero sobre una barra de cristal: una
+/// columna suave de luz que se mueve con el cursor. Feedback directo, sin
+/// bucles ni animación propia.
+fn paint_glass_sheen(ui: &egui::Ui, rect: egui::Rect) {
+    if !glass_enabled() {
+        return;
+    }
+    let Some(pos) = ui.ctx().pointer_hover_pos() else {
+        return;
+    };
+    if !rect.contains(pos) {
+        return;
+    }
+    let dark = current_mode() == ThemeMode::Dark;
+    let painter = ui.painter();
+    // Tres capas anidadas aproximan una caída de luz suave.
+    for (width, alpha) in [
+        (260.0, if dark { 6 } else { 9 }),
+        (140.0, if dark { 9 } else { 13 }),
+        (64.0, if dark { 12 } else { 17 }),
+    ] {
+        let band = egui::Rect::from_min_size(
+            egui::pos2(pos.x - width / 2.0, rect.top()),
+            egui::vec2(width, rect.height()),
+        );
+        painter.rect_filled(band, 0.0, tint(egui::Color32::WHITE, alpha));
+    }
+}
+
+/// Barrido de luz de una sola pasada (arranque o cambio de tema): el cristal
+/// recibe la luz una vez y se queda quieto. Una pasada, sin bucles.
+fn paint_glass_sweep(ui: &egui::Ui, rect: egui::Rect, since: Option<Instant>) {
+    const SWEEP_SECS: f32 = 0.8;
+    let Some(start) = since else {
+        return;
+    };
+    let t = start.elapsed().as_secs_f32() / SWEEP_SECS;
+    if t >= 1.0 {
+        return;
+    }
+    let dark = current_mode() == ThemeMode::Dark;
+    let eased = t * t * (3.0 - 2.0 * t);
+    let x = egui::lerp(rect.left() - 220.0..=rect.right() + 220.0, eased);
+    let alpha = (t * std::f32::consts::PI).sin();
+    let peak: f32 = if dark { 26.0 } else { 40.0 };
+    let band = egui::Rect::from_min_size(
+        egui::pos2(x - 70.0, rect.top()),
+        egui::vec2(140.0, rect.height()),
+    );
+    ui.painter()
+        .rect_filled(band, 0.0, tint(egui::Color32::WHITE, (alpha * peak) as u8));
+    ui.ctx().request_repaint();
+}
+
 /// Marca de la app: los mismos píxeles que el icono de bandeja y de ventana.
 fn brand_mark(ui: &mut egui::Ui, size: f32) {
     static RGBA: LazyLock<Vec<u8>> = LazyLock::new(|| brand_rgba(128));
@@ -764,6 +895,20 @@ fn summary_card(ui: &mut egui::Ui, label: &str, value: &str, detail: &str) {
             ui.label(egui::RichText::new(detail).size(11.0).color(pal().muted));
         });
     paint_bevel(ui.painter(), card.response.rect, 20.0);
+}
+
+/// Sección agrupada del modal de Ajustes: título corto y contenido separados
+/// por espacio en blanco, para agrupar opciones relacionadas sin añadir cajas.
+fn settings_section(ui: &mut egui::Ui, title: &str, body: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(12.0);
+    ui.label(
+        egui::RichText::new(title)
+            .size(11.0)
+            .strong()
+            .color(pal().muted),
+    );
+    ui.add_space(6.0);
+    body(ui);
 }
 
 // ── ejecución de comandos ───────────────────────────────────────────────────
@@ -2190,6 +2335,9 @@ struct App {
     compose_error: Option<String>,
     notice: Option<Notice>,
     confirm_stop_engine: bool,
+    /// Inicio del barrido de luz del cristal (arranque o cambio de tema);
+    /// `None` cuando ya terminó.
+    sweep_at: Option<Instant>,
     stats: HashMap<String, Stats>,
     stats_at: Option<Instant>,
     stats_refreshing: bool,
@@ -2259,6 +2407,7 @@ impl App {
         let mut settings = load_settings();
         set_compose_file(&settings.compose);
         set_depth_enabled(settings.depth);
+        set_glass_enabled(settings.glass);
         settings.compose = compose_file();
         let settings_draft = settings.clone();
         let tray_state = Arc::new(Mutex::new(TrayState::default()));
@@ -2295,6 +2444,7 @@ impl App {
             compose_error: None,
             notice: None,
             confirm_stop_engine: false,
+            sweep_at: Some(Instant::now()),
             stats: HashMap::new(),
             stats_at: None,
             stats_refreshing: false,
@@ -2340,6 +2490,8 @@ impl App {
         set_current_mode(mode);
         apply_theme(ctx, mode);
         save_theme(mode);
+        // El cristal "recibe la luz" una vez con el tema nuevo.
+        self.sweep_at = Some(Instant::now());
         self.log_push(format!("Tema: {}", mode.label()));
     }
 
@@ -2353,15 +2505,21 @@ impl App {
             return;
         }
         let mut draft = self.settings_draft.clone();
+        let theme = self.theme;
         let mut save = false;
         let mut cancel = false;
         let mut reset = false;
+        let mut theme_req: Option<ThemeMode> = None;
         let file_hint = settings_path()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|| "sin HOME/XDG_CONFIG_HOME".to_string());
         let effective = compose_file();
         let frame = egui::Frame::new()
-            .fill(pal().card)
+            .fill(if glass_enabled() {
+                pal().glass_modal
+            } else {
+                pal().card
+            })
             .corner_radius(22)
             .inner_margin(egui::Margin::same(18))
             .stroke(egui::Stroke::new(1.0, pal().border))
@@ -2371,112 +2529,168 @@ impl App {
                 spread: 0,
                 color: pal().card_shadow,
             });
-        egui::Modal::new(egui::Id::unique("settings_modal"))
+        let modal = egui::Modal::new(egui::Id::unique("settings_modal"))
             .frame(frame)
             .show(ctx, |ui| {
-                ui.set_max_width(620.0);
-                ui.label(
-                    egui::RichText::new("Ajustes")
-                        .size(20.0)
-                        .strong()
-                        .color(pal().text),
-                );
-                ui.label(
-                    egui::RichText::new(format!("Se guardan en {file_hint}"))
-                        .size(11.0)
-                        .monospace()
-                        .color(pal().muted),
-                );
-                ui.add_space(10.0);
-                ui.label(
-                    egui::RichText::new("Compose del stack Cinnamon")
-                        .size(12.0)
-                        .strong()
-                        .color(pal().text),
-                );
-                ui.add(
-                    egui::TextEdit::singleline(&mut draft.compose)
-                        .hint_text(default_compose())
-                        .desired_width(ui.available_width()),
-                );
-                ui.label(
-                    egui::RichText::new("Se usa al levantar Cinnamon. Vacío = valor por defecto.")
-                        .size(11.0)
-                        .color(pal().muted),
-                );
-                let typed = draft.compose.trim();
-                if !typed.is_empty() && !Path::new(typed).exists() {
-                    ui.label(
-                        egui::RichText::new("Aviso: esa ruta no existe todavía.")
-                            .size(11.0)
-                            .color(pal().warn),
-                    );
-                }
-                ui.label(
-                    egui::RichText::new(format!("Ruta efectiva ahora: {effective}"))
-                        .size(11.0)
-                        .monospace()
-                        .color(pal().muted),
-                );
-                ui.add_space(10.0);
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new("Refresco de contenedores")
-                            .size(12.0)
-                            .color(pal().text),
-                    );
-                    ui.add(
-                        egui::DragValue::new(&mut draft.refresh_secs)
-                            .range(1..=60)
-                            .suffix(" s"),
-                    );
-                    ui.label(
-                        egui::RichText::new("docker ps -a")
-                            .size(11.0)
-                            .color(pal().muted),
-                    );
-                });
-                ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new("Métricas de CPU/RAM")
-                            .size(12.0)
-                            .color(pal().text),
-                    );
-                    ui.add(
-                        egui::DragValue::new(&mut draft.stats_secs)
-                            .range(2..=120)
-                            .suffix(" s"),
-                    );
-                    ui.label(
-                        egui::RichText::new("docker stats --no-stream")
-                            .size(11.0)
-                            .color(pal().muted),
-                    );
-                });
-                ui.add_space(4.0);
-                ui.checkbox(
-                    &mut draft.depth,
-                    egui::RichText::new("Efecto 3D en botones y tarjetas").size(12.0),
-                );
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    if primary_button(ui, "Guardar cambios", true).clicked() {
-                        save = true;
-                    }
-                    if soft_button(ui, "Cancelar", pal().muted, true).clicked() {
-                        cancel = true;
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if soft_button(ui, "Restaurar", pal().muted, true)
-                            .on_hover_text("Ruta, cadencias y efecto 3D por defecto")
-                            .clicked()
-                        {
-                            reset = true;
-                        }
+                egui::ScrollArea::vertical()
+                    .max_height(620.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.set_max_width(640.0);
+                        ui.label(
+                            egui::RichText::new("Ajustes")
+                                .size(20.0)
+                                .strong()
+                                .color(pal().text),
+                        );
+                        ui.label(
+                            egui::RichText::new(format!("Se guardan en {file_hint}"))
+                                .size(11.0)
+                                .monospace()
+                                .color(pal().muted),
+                        );
+
+                        settings_section(ui, "Stack de Cinnamon", |ui| {
+                            ui.label(
+                                egui::RichText::new("Compose del stack Cinnamon")
+                                    .size(12.0)
+                                    .strong()
+                                    .color(pal().text),
+                            );
+                            ui.add(
+                                egui::TextEdit::singleline(&mut draft.compose)
+                                    .hint_text(default_compose())
+                                    .desired_width(ui.available_width()),
+                            );
+                            ui.label(
+                                egui::RichText::new(
+                                    "Se usa al levantar Cinnamon. Vacío = valor por defecto.",
+                                )
+                                .size(11.0)
+                                .color(pal().muted),
+                            );
+                            let typed = draft.compose.trim();
+                            if !typed.is_empty() && !Path::new(typed).exists() {
+                                ui.label(
+                                    egui::RichText::new("Aviso: esa ruta no existe todavía.")
+                                        .size(11.0)
+                                        .color(pal().warn),
+                                );
+                            }
+                            ui.label(
+                                egui::RichText::new(format!("Ruta efectiva ahora: {effective}"))
+                                    .size(11.0)
+                                    .monospace()
+                                    .color(pal().muted),
+                            );
+                        });
+
+                        settings_section(ui, "Actualización", |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new("Refresco de contenedores")
+                                        .size(12.0)
+                                        .color(pal().text),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.add(
+                                            egui::DragValue::new(&mut draft.refresh_secs)
+                                                .range(1..=60)
+                                                .suffix(" s"),
+                                        );
+                                    },
+                                );
+                            });
+                            ui.label(
+                                egui::RichText::new("docker ps -a")
+                                    .size(11.0)
+                                    .color(pal().muted),
+                            );
+                            ui.add_space(8.0);
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new("Métricas de CPU/RAM")
+                                        .size(12.0)
+                                        .color(pal().text),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.add(
+                                            egui::DragValue::new(&mut draft.stats_secs)
+                                                .range(2..=120)
+                                                .suffix(" s"),
+                                        );
+                                    },
+                                );
+                            });
+                            ui.label(
+                                egui::RichText::new("docker stats --no-stream")
+                                    .size(11.0)
+                                    .color(pal().muted),
+                            );
+                        });
+
+                        settings_section(ui, "Apariencia", |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    egui::RichText::new("Tema")
+                                        .size(12.0)
+                                        .color(pal().text),
+                                );
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        theme_req = theme_switch(ui, theme);
+                                    },
+                                );
+                            });
+                            ui.add_space(4.0);
+                            ui.checkbox(
+                                &mut draft.depth,
+                                egui::RichText::new("Efecto 3D en botones y tarjetas")
+                                    .size(12.0),
+                            );
+                            ui.checkbox(
+                                &mut draft.glass,
+                                egui::RichText::new("Cristal líquido en barras y modales")
+                                    .size(12.0),
+                            );
+                        });
+
+                        ui.add_space(14.0);
+                        ui.horizontal(|ui| {
+                            if soft_button(ui, "Restaurar", pal().muted, true)
+                                .on_hover_text("Ruta, cadencias, cristal y efecto 3D por defecto")
+                                .clicked()
+                            {
+                                reset = true;
+                            }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if primary_button(ui, "Guardar cambios", true).clicked() {
+                                        save = true;
+                                    }
+                                    if soft_button(ui, "Cancelar", pal().muted, true).clicked() {
+                                        cancel = true;
+                                    }
+                                },
+                            );
+                        });
                     });
-                });
+                paint_glass_details(ui.painter(), ui.min_rect().expand(19.0), 22.0);
             });
 
+        // Esc o clic fuera del modal lo cierran como un cancelar.
+        if modal.should_close() {
+            cancel = true;
+        }
+        if let Some(mode) = theme_req {
+            self.set_theme(ctx, mode);
+        }
         if reset {
             draft = Settings {
                 compose: default_compose(),
@@ -2490,15 +2704,22 @@ impl App {
                 refresh_secs: draft.refresh_secs.clamp(1, 60),
                 stats_secs: draft.stats_secs.clamp(2, 120),
                 depth: draft.depth,
+                glass: draft.glass,
             };
             set_depth_enabled(saved.depth);
+            if saved.glass && !self.settings.glass {
+                // Cristal recién encendido: una pasada de luz.
+                self.sweep_at = Some(Instant::now());
+            }
+            set_glass_enabled(saved.glass);
             save_settings(&saved);
             self.settings = saved;
             self.settings_open = false;
             self.log_push(format!(
-                "Ajustes guardados · refresco {}s · stats {}s · 3D {}",
+                "Ajustes guardados · refresco {}s · stats {}s · cristal {} · 3D {}",
                 self.settings.refresh_secs,
                 self.settings.stats_secs,
+                if self.settings.glass { "on" } else { "off" },
                 if self.settings.depth { "on" } else { "off" }
             ));
             // Adelanta el próximo ciclo para aplicar la cadencia nueva ya.
@@ -2829,7 +3050,7 @@ impl App {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 theme_req = theme_switch(ui, theme);
                 if soft_button(ui, "Ajustes", pal().muted, true)
-                    .on_hover_text("Compose, cadencias y efecto 3D")
+                    .on_hover_text("Compose, actualización, tema y efecto 3D · Ctrl+,")
                     .clicked()
                 {
                     open_settings = true;
@@ -2971,7 +3192,11 @@ impl App {
         }
         let mut choice: Option<bool> = None;
         let frame = egui::Frame::new()
-            .fill(pal().card)
+            .fill(if glass_enabled() {
+                pal().glass_modal
+            } else {
+                pal().card
+            })
             .corner_radius(20)
             .inner_margin(egui::Margin::same(18))
             .stroke(egui::Stroke::new(1.0, pal().border))
@@ -2981,7 +3206,7 @@ impl App {
                 spread: 0,
                 color: pal().card_shadow,
             });
-        egui::Modal::new(egui::Id::unique("confirm_stop_engine"))
+        let modal = egui::Modal::new(egui::Id::unique("confirm_stop_engine"))
             .frame(frame)
             .show(ctx, |ui| {
                 ui.set_max_width(520.0);
@@ -3022,7 +3247,11 @@ impl App {
                         choice = Some(false);
                     }
                 });
+                paint_glass_details(ui.painter(), ui.min_rect().expand(19.0), 20.0);
             });
+        if modal.should_close() {
+            choice = Some(false);
+        }
         match choice {
             Some(true) => {
                 self.confirm_stop_engine = false;
@@ -3059,7 +3288,11 @@ impl App {
         let mut clear = false;
 
         let frame = egui::Frame::new()
-            .fill(pal().card)
+            .fill(if glass_enabled() {
+                pal().glass_modal
+            } else {
+                pal().card
+            })
             .corner_radius(22)
             .inner_margin(egui::Margin::same(18))
             .stroke(egui::Stroke::new(1.0, pal().border))
@@ -3069,7 +3302,7 @@ impl App {
                 spread: 0,
                 color: pal().card_shadow,
             });
-        egui::Modal::new(egui::Id::unique("exec_modal"))
+        let modal = egui::Modal::new(egui::Id::unique("exec_modal"))
             .frame(frame)
             .show(ctx, |ui| {
                 ui.set_max_width(760.0);
@@ -3203,7 +3436,11 @@ impl App {
                         run = true;
                     }
                 });
+                paint_glass_details(ui.painter(), ui.min_rect().expand(19.0), 22.0);
             });
+        if modal.should_close() {
+            close = true;
+        }
 
         let cmd = input.trim().to_string();
         self.exec_inputs.insert(name.clone(), input);
@@ -3635,14 +3872,14 @@ impl App {
                                                             st.mem_pct
                                                         ),
                                                         Some(st.mem_pct / 100.0),
-                                                        pal().accent,
+                                                        pal().muted,
                                                     );
                                                     stat_text(
                                                         ui,
                                                         "CPU",
                                                         format!("{:.1}%", st.cpu),
                                                         Some(st.cpu / 100.0),
-                                                        pal().accent,
+                                                        pal().muted,
                                                     );
                                                 }
                                                 None => {
@@ -3822,17 +4059,36 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         paint_window_background(ui.ctx());
+
+        // Atajo estándar de Ajustes (Ctrl+, en Linux); sólo si no hay otro modal.
+        if ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::Comma))
+            && !self.settings_open
+            && self.exec_target.is_none()
+            && !self.confirm_stop_engine
+        {
+            self.open_settings();
+        }
+
         self.confirm_stop_modal(ui.ctx());
         self.exec_modal(ui.ctx());
         self.settings_modal(ui.ctx());
 
         let header_frame = egui::Frame::new()
-            .fill(pal().surface)
+            .fill(if glass_enabled() {
+                pal().glass
+            } else {
+                pal().surface
+            })
             .inner_margin(egui::Margin::symmetric(18, 12));
         let header = egui::Panel::top("header")
             .frame(header_frame)
             .show(ui, |ui| self.header(ui));
         let hb = header.response.rect;
+        if glass_enabled() {
+            paint_glass_details(ui.painter(), hb, 0.0);
+            paint_glass_sheen(ui, hb);
+            paint_glass_sweep(ui, hb, self.sweep_at);
+        }
         ui.painter().line_segment(
             [
                 egui::pos2(hb.left(), hb.bottom()),
@@ -3843,7 +4099,11 @@ impl eframe::App for App {
 
         let max_log = ui.ctx().content_rect().width() * 0.55;
         let log_frame = egui::Frame::new()
-            .fill(pal().surface)
+            .fill(if glass_enabled() {
+                pal().glass_modal
+            } else {
+                pal().surface
+            })
             .inner_margin(egui::Margin::same(16))
             .corner_radius(18)
             .stroke(egui::Stroke::new(1.0, pal().border))
@@ -3860,7 +4120,11 @@ impl eframe::App for App {
             .max_size(max_log)
             .frame(log_frame)
             .show(ui, |ui| self.log_panel(ui));
-        paint_bevel(ui.painter(), log_panel.response.rect.shrink(1.0), 18.0);
+        if glass_enabled() {
+            paint_glass_details(ui.painter(), log_panel.response.rect.shrink(1.0), 18.0);
+        } else {
+            paint_bevel(ui.painter(), log_panel.response.rect.shrink(1.0), 18.0);
+        }
 
         egui::CentralPanel::default()
             .frame(
@@ -4126,6 +4390,66 @@ mod tests {
                 assert!(
                     ratio >= 4.5,
                     "{nombre} sobre card en {mode:?}: {ratio:.2} < 4.5"
+                );
+            }
+        }
+    }
+
+    /// Mezcla un color translúcido sobre un fondo (canales sin premultiplicar).
+    fn blend_over(bottom: egui::Color32, top: egui::Color32) -> egui::Color32 {
+        let [tr, tg, tb, ta] = top.to_srgba_unmultiplied();
+        let [br, bg, bb, _] = bottom.to_srgba_unmultiplied();
+        let a = ta as u32;
+        let blend = |t: u8, b: u8| ((t as u32 * a + b as u32 * (255 - a)) / 255) as u8;
+        egui::Color32::from_rgb(blend(tr, br), blend(tg, bg), blend(tb, bb))
+    }
+
+    #[test]
+    fn settings_glass_por_defecto_y_json() {
+        assert!(Settings::default().glass);
+        assert!(!parse_settings(r#"{"glass":false}"#).glass);
+    }
+
+    #[test]
+    fn contraste_wcag_sobre_cristal() {
+        // Peor caso: el cristal sobre ambos extremos del gradiente de fondo
+        // (el más claro es el que más castiga al texto oscuro).
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            let p = palette_for(mode);
+            for fondo_crudo in [p.gradient_top, p.gradient_bottom] {
+                let barras = blend_over(fondo_crudo, p.glass);
+                let modales = blend_over(fondo_crudo, p.glass_modal);
+                for (nombre, color) in [("text", p.text), ("muted", p.muted)] {
+                    for (superficie, fondo) in [("glass", barras), ("glass_modal", modales)] {
+                        let ratio = contrast_ratio(color, fondo);
+                        assert!(
+                            ratio >= 4.5,
+                            "{nombre} sobre {superficie} en {mode:?}: {ratio:.2} < 4.5"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn contraste_wcag_semanticos_sobre_pill() {
+        // Las pills pintan el color semántico sobre su propio tinte al 22%
+        // encima de la tarjeta; el texto debe seguir en 4.5:1.
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            let p = palette_for(mode);
+            for (nombre, color) in [
+                ("accent", p.accent),
+                ("info", p.info),
+                ("ok", p.ok),
+                ("warn", p.warn),
+                ("err", p.err),
+            ] {
+                let fondo = blend_over(p.card, tint(color, 22));
+                let ratio = contrast_ratio(color, fondo);
+                assert!(
+                    ratio >= 4.5,
+                    "{nombre} sobre su pill en {mode:?}: {ratio:.2} < 4.5"
                 );
             }
         }
