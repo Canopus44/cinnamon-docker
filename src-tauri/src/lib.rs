@@ -31,6 +31,10 @@ fn app_info() -> AppInfo {
 pub fn run() {
     let result = tauri::Builder::default()
         .manage(AppState::new())
+        .setup(|app| {
+            commands::streams::spawn_events(app.handle().clone());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
             commands::daemon::daemon_status,
@@ -59,6 +63,17 @@ pub fn run() {
             commands::volumes::volume_remove,
             commands::volumes::volumes_prune,
             commands::volumes::volume_usage,
+            commands::streams::logs_start,
+            commands::streams::logs_stop,
+            commands::streams::stats_start,
+            commands::streams::stats_stop,
+            commands::streams::terminal_open,
+            commands::streams::terminal_input,
+            commands::streams::terminal_resize,
+            commands::streams::terminal_close,
+            commands::streams::image_pull,
+            commands::streams::image_pull_cancel,
+            commands::streams::streams_stop_all,
         ])
         .run(tauri::generate_context!());
 
