@@ -114,10 +114,6 @@
     }
   }
 
-  function setQuery(value: string): void {
-    search.setQuery("containers", value);
-  }
-
   function setFilter(value: ContainerFilter): void {
     if (value === filter) return;
     filter = value;
@@ -236,13 +232,11 @@
     </EmptyState>
   {:else}
     <ContainerToolbar
-      {query}
       {filter}
       {sort}
       {grouped}
       count={filtered.length}
       total={containers.length}
-      onquery={setQuery}
       onfilter={setFilter}
       onsort={(value) => (sort = value)}
       ongrouped={(value) => (grouped = value)}

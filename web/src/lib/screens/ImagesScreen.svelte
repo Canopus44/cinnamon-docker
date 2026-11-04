@@ -10,7 +10,6 @@
   import Menu from "../components/Menu.svelte";
   import MenuItem from "../components/MenuItem.svelte";
   import PageHeader from "../components/PageHeader.svelte";
-  import SearchField from "../components/SearchField.svelte";
   import SegmentedControl, { type SegmentOption } from "../components/SegmentedControl.svelte";
   import Select, { type SelectOption } from "../components/Select.svelte";
   import Skeleton from "../components/Skeleton.svelte";
@@ -136,10 +135,6 @@
 
   function isImageSort(value: string): value is ImageSort {
     return value === "name" || value === "size" || value === "created";
-  }
-
-  function onSearchInput(value: string): void {
-    search.setQuery("images", value);
   }
 
   function setFilter(value: ImageFilter): void {
@@ -287,15 +282,6 @@
 {:else}
   <div class="images">
     <Toolbar>
-      {#snippet search()}
-        <SearchField
-          label="Buscar imágenes"
-          placeholder="Buscar por etiqueta o ID"
-          value={query}
-          oninput={onSearchInput}
-        />
-      {/snippet}
-
       {#snippet filters()}
         <SegmentedControl
           label="Filtrar imágenes"

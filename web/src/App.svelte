@@ -196,13 +196,22 @@
     };
   });
 
+  let lastRouteKey: string | null = null;
+
   $effect(() => {
-    router.route.section;
-    router.route.id;
-    router.route.tab;
+    const route = router.route;
+    const key = `${route.section}|${route.id ?? ""}|${route.tab ?? ""}`;
+    if (key === lastRouteKey) return;
+    const initial = lastRouteKey === null;
+    lastRouteKey = key;
+
     void tick().then(() => {
       const main = document.getElementById("main-content");
       if (!main) return;
+      if (initial) {
+        main.scrollTop = 0;
+        return;
+      }
       const heading = main.querySelector<HTMLElement>("h1");
       if (heading) {
         if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");

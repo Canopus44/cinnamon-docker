@@ -11,7 +11,6 @@
   import Menu from "../components/Menu.svelte";
   import MenuItem from "../components/MenuItem.svelte";
   import PageHeader from "../components/PageHeader.svelte";
-  import SearchField from "../components/SearchField.svelte";
   import SegmentedControl from "../components/SegmentedControl.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import Toolbar from "../components/Toolbar.svelte";
@@ -37,7 +36,6 @@
     { value: "usage", label: "En uso" },
   ];
 
-  let query = $state(search.getQuery("volumes"));
   let sort = $state("name");
   let selected = $state<Set<string>>(new Set());
   let usage = $state<Record<string, string[]>>({});
@@ -53,6 +51,7 @@
   let selectAllEl = $state<HTMLInputElement | null>(null);
 
   const error = $derived(resources.errors.volumes);
+  const query = $derived(search.getQuery("volumes"));
 
   const filtered = $derived.by(() => {
     const needle = query.trim().toLocaleLowerCase("es");
@@ -105,13 +104,7 @@
     });
   });
 
-  function onSearchInput(value: string): void {
-    query = value;
-    search.setQuery("volumes", value);
-  }
-
   function clearSearch(): void {
-    query = "";
     search.clear("volumes");
   }
 
@@ -218,15 +211,6 @@
 {:else}
   <div class="volumes">
     <Toolbar>
-      {#snippet search()}
-        <SearchField
-          label="Buscar volúmenes"
-          placeholder="Buscar por nombre, driver o punto de montaje"
-          bind:value={query}
-          oninput={onSearchInput}
-        />
-      {/snippet}
-
       {#snippet filters()}
         <SegmentedControl
           label="Ordenar volúmenes"

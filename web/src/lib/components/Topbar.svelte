@@ -55,17 +55,15 @@
 </script>
 
 <header class="topbar">
-  <div class="topbar__heading">
-    {#if detail}
+  {#if detail}
+    <div class="topbar__heading">
       <nav class="topbar__breadcrumb" aria-label="Ruta de navegación">
         <a href={`#/${section}`}>{label}</a>
         <ChevronRight class="icon icon--xs" aria-hidden="true" />
         <span class="truncate">{detail.length > 18 ? `${detail.slice(0, 18)}...` : detail}</span>
       </nav>
-    {:else}
-      <p class="topbar__section">{label}</p>
-    {/if}
-  </div>
+    </div>
+  {/if}
 
   {#if searchSection}
     <div class="topbar__search">
@@ -125,17 +123,6 @@
     min-width: 0;
   }
 
-  .topbar__section {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--color-text);
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-tight);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .topbar__breadcrumb {
     display: flex;
     align-items: center;
@@ -164,12 +151,6 @@
     align-items: center;
     gap: var(--control-gap-tight);
     margin-left: auto;
-  }
-
-  @media (max-width: 999px) {
-    .topbar__section {
-      display: none;
-    }
   }
 
   @media (max-width: 760px) {

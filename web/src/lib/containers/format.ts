@@ -67,7 +67,58 @@ export function formatPorts(ports: PortDto[]): string {
   return parts.length > 0 ? parts.join(", ") : "-";
 }
 
+const durationUnits: Record<string, string> = {
+  second: "s",
+  seconds: "s",
+  minute: "min",
+  minutes: "min",
+  hour: "h",
+  hours: "h",
+  day: "d",
+  days: "d",
+  week: "sem",
+  weeks: "sem",
+  month: "mes",
+  months: "mes",
+  year: "a",
+  years: "a",
+};
+
+function formatDuration(raw: string): string | null {
+  const text = raw.trim().toLowerCase();
+  if (text === "less than a second") return "<1 s";
+
+  const match = /^(about\s+|less than\s+)?(?:an?\s+)?(\d+)?\s*(seconds?|minutes?|hours?|days?|weeks?|months?|years?)$/.exec(
+    text,
+  );
+  if (!match) return null;
+
+  const modifier = match[1];
+  const digits = match[2];
+  const unit = match[3];
+  if (!unit) return null;
+  if (!digits && !modifier) return null;
+
+  const prefix = modifier === "about " ? "~" : modifier ? "<" : "";
+  return `${prefix}${digits ?? "1"} ${durationUnits[unit]}`;
+}
+
 export function formatUptime(status: string): string {
-  const value = status.trim();
-  return value.length > 0 ? value : "-";
+  const clean = status.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  if (clean.length === 0) return "-";
+
+  const lowered = clean.toLowerCase();
+  if (lowered === "created") return "Creado";
+  if (lowered === "paused") return "Pausado";
+
+  const up = /^up\s+(.+)$/i.exec(clean);
+  if (up) return formatDuration(up[1] ?? "") ?? clean;
+
+  const exited = /^exited(?:\s*\(\d+\))?\s+(.+?)\s+ago$/i.exec(clean);
+  if (exited) {
+    const duration = formatDuration(exited[1] ?? "");
+    return duration ? `Detenido hace ${duration}` : clean;
+  }
+
+  return clean;
 }
