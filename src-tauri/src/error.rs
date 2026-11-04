@@ -97,8 +97,40 @@ impl AppError {
     }
 }
 
+/// Concatena el mensaje del error con el de sus causas encadenadas.
+fn error_chain(error: &bollard::errors::Error) -> String {
+    let mut parts = vec![error.to_string()];
+    let mut source = std::error::Error::source(error);
+    while let Some(cause) = source {
+        let message = cause.to_string();
+        if !message.is_empty() && !parts.contains(&message) {
+            parts.push(message);
+        }
+        source = cause.source();
+    }
+    parts.join(": ")
+}
+
 impl From<bollard::errors::Error> for AppError {
     fn from(error: bollard::errors::Error) -> Self {
+        let detail = error_chain(&error);
+        let lower = detail.to_lowercase();
+
+        // bollard envuelve EACCES y ECONNREFUSED en errores de hyper sin conservar el kind.
+        if lower.contains("permission denied") || lower.contains("os error 13") {
+            return AppError::permission_denied(Some(detail));
+        }
+        if lower.contains("connection refused")
+            || lower.contains("os error 111")
+            || lower.contains("no such file")
+            || lower.contains("socket not found")
+        {
+            return AppError::daemon_unavailable(
+                "El daemon de Docker no está disponible",
+                Some(detail),
+            );
+        }
+
         match error {
             bollard::errors::Error::DockerResponseServerError {
                 status_code,
@@ -185,5 +217,15 @@ mod tests {
         let error = server_error(500);
         assert_eq!(error.code, "docker");
         assert!(error.retryable);
+    }
+
+    #[test]
+    fn mapea_io_permission_denied() {
+        let error: AppError = bollard::errors::Error::IOError {
+            err: std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        }
+        .into();
+        assert_eq!(error.code, "permissionDenied");
+        assert!(!error.retryable);
     }
 }

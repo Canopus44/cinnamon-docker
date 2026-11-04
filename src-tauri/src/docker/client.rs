@@ -29,6 +29,9 @@ impl DockerClient {
         }
 
         let has_host = std::env::var_os("DOCKER_HOST").is_some();
+
+        preflight_socket()?;
+
         let docker = if has_host {
             Docker::connect_with_defaults()
         } else {
@@ -90,6 +93,46 @@ fn tls_requested() -> bool {
 fn host_requires_tls() -> bool {
     let host = std::env::var("DOCKER_HOST").unwrap_or_default();
     host.starts_with("https://") || (host.starts_with("tcp://") && tls_requested())
+}
+
+/// El preflight distingue EACCES del error genérico de hyper.
+#[cfg(unix)]
+fn preflight_socket() -> Result<(), AppError> {
+    let path = match std::env::var("DOCKER_HOST") {
+        Ok(host) => match host.strip_prefix("unix://") {
+            Some(path) => std::path::PathBuf::from(path),
+            None => return Ok(()),
+        },
+        Err(_) => std::path::PathBuf::from("/var/run/docker.sock"),
+    };
+
+    if !path.exists() {
+        return Ok(());
+    }
+
+    match std::os::unix::net::UnixStream::connect(&path) {
+        Ok(stream) => {
+            drop(stream);
+            Ok(())
+        }
+        Err(error) => match error.kind() {
+            std::io::ErrorKind::PermissionDenied => Err(AppError::permission_denied(Some(
+                format!("No se pudo abrir {}: {error}", path.display()),
+            ))),
+            std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::NotFound => {
+                Err(AppError::daemon_unavailable(
+                    "El daemon de Docker no está disponible",
+                    Some(format!("No se pudo abrir {}: {error}", path.display())),
+                ))
+            }
+            _ => Ok(()),
+        },
+    }
+}
+
+#[cfg(not(unix))]
+fn preflight_socket() -> Result<(), AppError> {
+    Ok(())
 }
 
 /// `can_start_engine` solo tiene sentido donde el motor se puede arrancar localmente.
