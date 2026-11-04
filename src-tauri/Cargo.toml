@@ -1,7 +1,7 @@
 [package]
 name = "cinnamon-docker"
 version = "0.4.0"
-description = "Panel de escritorio para el motor Docker y el stack compose de Cinnamon"
+description = "Panel de escritorio para Docker"
 authors = ["Santiago Molina"]
 edition = "2021"
 license = "MIT"
