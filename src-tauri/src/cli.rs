@@ -7,6 +7,7 @@ use crate::docker::volumes;
 use crate::docker::DockerClient;
 use crate::error::AppError;
 use crate::util::{format_size, short_id};
+use std::io::Write;
 
 pub fn run() -> Option<i32> {
     let argument = std::env::args().nth(1)?;
@@ -52,15 +53,21 @@ async fn status() -> i32 {
         Err(code) => return code,
     };
     let status = system::daemon_status(&client).await;
-    println!("Estado: {}", status.state);
-    println!("Versión: {}", status.version.as_deref().unwrap_or("-"));
-    println!(
+    out(format!("Estado: {}", status.state));
+    out(format!(
+        "Versión: {}",
+        status.version.as_deref().unwrap_or("-")
+    ));
+    out(format!(
         "Versión de API: {}",
         status.api_version.as_deref().unwrap_or("-")
-    );
-    println!("Sistema: {}", status.os.as_deref().unwrap_or("-"));
-    println!("Arquitectura: {}", status.arch.as_deref().unwrap_or("-"));
-    println!("Nombre: {}", status.name.as_deref().unwrap_or("-"));
+    ));
+    out(format!("Sistema: {}", status.os.as_deref().unwrap_or("-")));
+    out(format!(
+        "Arquitectura: {}",
+        status.arch.as_deref().unwrap_or("-")
+    ));
+    out(format!("Nombre: {}", status.name.as_deref().unwrap_or("-")));
 
     if status.state == "running" {
         0
@@ -249,19 +256,24 @@ fn print_row(cells: &[String], widths: &[usize]) {
         })
         .collect::<Vec<_>>()
         .join("  ");
-    println!("{line}");
+    out(line);
+}
+
+/// `println!` panica con un pipe cerrado; la CLI debe callarse y salir bien.
+fn out(line: String) {
+    let _ = writeln!(std::io::stdout(), "{line}");
 }
 
 fn print_help() {
-    println!("Panel de escritorio para Docker");
-    println!();
-    println!("Uso: cinnamon-docker [opción]");
-    println!();
-    println!("  --status       Estado del daemon de Docker");
-    println!("  --containers   Lista de contenedores");
-    println!("  --images       Lista de imágenes");
-    println!("  --volumes      Lista de volúmenes");
-    println!("  --help         Muestra esta ayuda");
-    println!();
-    println!("Sin opciones se abre la interfaz gráfica.");
+    out("Panel de escritorio para Docker".to_string());
+    out(String::new());
+    out("Uso: cinnamon-docker [opción]".to_string());
+    out(String::new());
+    out("  --status       Estado del daemon de Docker".to_string());
+    out("  --containers   Lista de contenedores".to_string());
+    out("  --images       Lista de imágenes".to_string());
+    out("  --volumes      Lista de volúmenes".to_string());
+    out("  --help         Muestra esta ayuda".to_string());
+    out(String::new());
+    out("Sin opciones se abre la interfaz gráfica.".to_string());
 }

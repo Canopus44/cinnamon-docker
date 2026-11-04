@@ -524,6 +524,17 @@ pub async fn resize(
         .map_err(AppError::from)
 }
 
+/// Interrumpe y descarta un exec que no llegó a registrarse.
+/// shortcut: la API de Docker no permite matar un exec, así que solo se interrumpe el proceso en primer plano.
+pub async fn discard_terminal(terminal: TerminalStart) {
+    let TerminalStart {
+        mut input, output, ..
+    } = terminal;
+    let _ = input.write_all(&[0x03]).await;
+    let _ = input.shutdown().await;
+    drop(output);
+}
+
 pub async fn run_terminal_writer(
     mut input: Pin<Box<dyn AsyncWrite + Send>>,
     mut receiver: mpsc::Receiver<Vec<u8>>,

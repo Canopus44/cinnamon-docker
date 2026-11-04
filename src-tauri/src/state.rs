@@ -46,6 +46,11 @@ impl AppState {
         }
     }
 
+    /// Descarta el cliente guardado; la siguiente llamada reconecta.
+    pub async fn disconnect(&self) {
+        *self.docker.write().await = None;
+    }
+
     /// Fuerza una conexión nueva, descartando la anterior.
     pub async fn reconnect(&self) -> Result<DockerClient, AppError> {
         *self.docker.write().await = None;
@@ -97,13 +102,19 @@ impl SessionRegistry {
     pub async fn insert(&self, session: Session) -> Result<String, AppError> {
         let mut sessions = self.sessions.lock().await;
         if sessions.len() >= Self::MAX_SESSIONS {
-            let mut error = AppError::conflict(None);
-            error.message = "Demasiadas sesiones abiertas".to_string();
-            return Err(error);
+            return Err(too_many_sessions());
         }
         let id = self.next_id();
         sessions.insert(id.clone(), session);
         Ok(id)
+    }
+
+    /// Reserva el hueco antes de abrir recursos externos que luego habría que cerrar.
+    pub async fn ensure_capacity(&self) -> Result<(), AppError> {
+        if self.sessions.lock().await.len() >= Self::MAX_SESSIONS {
+            return Err(too_many_sessions());
+        }
+        Ok(())
     }
 
     /// Solo elimina la entrada cuyo ID coincide con el de la tarea que termina.
@@ -169,6 +180,13 @@ impl SessionRegistry {
     }
 }
 
+/// Error único del límite de sesiones, compartido por `insert` y `ensure_capacity`.
+fn too_many_sessions() -> AppError {
+    let mut error = AppError::conflict(None);
+    error.message = "Demasiadas sesiones abiertas".to_string();
+    error
+}
+
 /// Ctrl+C, cierre del canal de entrada y cancelación del token.
 fn cancel_session(session: Session) {
     match session {
@@ -201,6 +219,18 @@ mod tests {
             registry.insert(logs_session()).await.unwrap();
         }
         let error = registry.insert(logs_session()).await.unwrap_err();
+        assert_eq!(error.code, "conflict");
+        assert_eq!(error.message, "Demasiadas sesiones abiertas");
+    }
+
+    #[tokio::test]
+    async fn sin_capacidad_al_llegar_a_sesenta_y_cuatro() {
+        let registry = SessionRegistry::default();
+        assert!(registry.ensure_capacity().await.is_ok());
+        for _ in 0..SessionRegistry::MAX_SESSIONS {
+            registry.insert(logs_session()).await.unwrap();
+        }
+        let error = registry.ensure_capacity().await.unwrap_err();
         assert_eq!(error.code, "conflict");
         assert_eq!(error.message, "Demasiadas sesiones abiertas");
     }
