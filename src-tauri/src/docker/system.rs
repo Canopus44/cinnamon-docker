@@ -1,6 +1,6 @@
 //! Estado del daemon y datos del sistema.
 
-use crate::docker::client::CAN_START_ENGINE;
+use crate::docker::client::{CAN_MANAGE_ENGINE, CAN_START_ENGINE};
 use crate::docker::DockerClient;
 use crate::error::AppError;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ pub struct DaemonStatus {
     pub name: Option<String>,
     pub error: Option<AppError>,
     pub can_start_engine: bool,
+    /// La plataforma permite arrancar y detener el motor.
+    pub can_manage_engine: bool,
 }
 
 pub async fn daemon_status(client: &DockerClient) -> DaemonStatus {
@@ -35,6 +37,7 @@ pub async fn daemon_status(client: &DockerClient) -> DaemonStatus {
                 name,
                 error: None,
                 can_start_engine: false,
+                can_manage_engine: CAN_MANAGE_ENGINE,
             }
         }
         Err(error) => failure_status(error),
@@ -57,6 +60,7 @@ pub fn failure_status(error: AppError) -> DaemonStatus {
         name: None,
         error: Some(error),
         can_start_engine: CAN_START_ENGINE && state != "running",
+        can_manage_engine: CAN_MANAGE_ENGINE,
     }
 }
 
@@ -81,5 +85,11 @@ mod tests {
     fn socket_ausente_es_estado_stopped() {
         let status = failure_status(AppError::daemon_unavailable("sin socket", None));
         assert_eq!(status.state, "stopped");
+    }
+
+    #[test]
+    fn can_manage_engine_solo_en_linux() {
+        let status = failure_status(AppError::daemon_unavailable("sin socket", None));
+        assert_eq!(status.can_manage_engine, cfg!(target_os = "linux"));
     }
 }

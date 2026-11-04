@@ -5,10 +5,12 @@ mod commands;
 mod docker;
 pub mod error;
 mod state;
+mod tray;
 pub mod util;
 
 use serde::Serialize;
 use state::AppState;
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 /// Datos reales del binario, expuestos al frontend.
 #[derive(Serialize)]
@@ -17,6 +19,13 @@ pub struct AppInfo {
     name: &'static str,
     version: &'static str,
     tauri_version: &'static str,
+}
+
+/// Argumentos con los que se lanzó una segunda instancia.
+#[derive(Clone, Serialize)]
+struct SingleInstancePayload {
+    args: Vec<String>,
+    cwd: String,
 }
 
 #[tauri::command]
@@ -28,18 +37,50 @@ fn app_info() -> AppInfo {
     }
 }
 
+/// Salida explícita cuando la ventana no tiene bandeja que la mantenga viva.
+#[tauri::command]
+fn app_quit(app: AppHandle) {
+    app.state::<tray::TrayState>().request_quit();
+    app.exit(0);
+}
+
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            tray::show_main(app);
+            let _ = app.emit("single-instance", SingleInstancePayload { args, cwd });
+        }))
         .manage(AppState::new())
+        .manage(tray::TrayState::new())
         .setup(|app| {
+            if let Err(error) = tray::init(app.handle()) {
+                eprintln!("no se pudo crear la bandeja del sistema: {error}");
+            }
             commands::streams::spawn_events(app.handle().clone());
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            let WindowEvent::CloseRequested { api, .. } = event else {
+                return;
+            };
+            let tray = window.state::<tray::TrayState>();
+            if tray.quit_requested() || !tray.is_available() {
+                return;
+            }
+            api.prevent_close();
+            let _ = window.hide();
+        })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            app_quit,
             commands::daemon::daemon_status,
             commands::daemon::daemon_retry,
             commands::daemon::docker_info,
+            commands::engine::engine_start,
+            commands::engine::engine_stop,
             commands::containers::containers_list,
             commands::containers::container_inspect,
             commands::containers::container_start,

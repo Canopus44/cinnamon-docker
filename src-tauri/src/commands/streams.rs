@@ -196,6 +196,7 @@ async fn events_loop(app: AppHandle) {
             Ok(client) => {
                 attempt = 0;
                 let status = system::daemon_status(&client).await;
+                crate::tray::set_engine_running(&app, status.state == "running");
                 let _ = app.emit("daemon://status", status);
                 let _ = app.emit("daemon://connected", ());
                 let failure = drain_events(&app, &client).await.err();
@@ -204,6 +205,7 @@ async fn events_loop(app: AppHandle) {
             }
             Err(error) => {
                 let status = system::failure_status(error.clone());
+                crate::tray::set_engine_running(&app, status.state == "running");
                 let _ = app.emit("daemon://status", status);
                 let _ = app.emit("daemon://disconnected", json!({ "message": error.message }));
             }

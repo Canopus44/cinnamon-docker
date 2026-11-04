@@ -94,3 +94,6 @@ fn host_requires_tls() -> bool {
 
 /// `can_start_engine` solo tiene sentido donde el motor se puede arrancar localmente.
 pub const CAN_START_ENGINE: bool = cfg!(target_os = "linux");
+
+/// `can_manage_engine` marca las plataformas donde systemctl gestiona el motor.
+pub const CAN_MANAGE_ENGINE: bool = cfg!(target_os = "linux");
