@@ -2,6 +2,7 @@
 
 use crate::docker::streams::{self, DockerEvent, LogEvent, PullEvent, StatsEvent, TerminalEvent};
 use crate::docker::system;
+use crate::docker::DockerClient;
 use crate::error::AppError;
 use crate::state::{AppState, Session};
 use futures_util::StreamExt;
@@ -54,7 +55,8 @@ pub async fn stats_start(
     id: String,
     channel: Channel<StatsEvent>,
 ) -> Result<String, AppError> {
-    let client = state.client_or_connect().await?;
+    // Cliente propio por sesión: si comparten pool, el HTTP serializa los streams de stats.
+    let client = DockerClient::connect()?;
     let cancel = CancellationToken::new();
     let registry = state.sessions();
     let session_id = registry
