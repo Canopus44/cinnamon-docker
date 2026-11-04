@@ -71,6 +71,18 @@ export function dockerInfo(): Promise<JsonValue> {
   return invokeCommand<JsonValue>("docker_info");
 }
 
+export function engineStart(): Promise<DaemonStatus> {
+  return invokeCommand<DaemonStatus>("engine_start");
+}
+
+export function engineStop(): Promise<DaemonStatus> {
+  return invokeCommand<DaemonStatus>("engine_stop");
+}
+
+export function appQuit(): Promise<void> {
+  return invokeCommand<void>("app_quit");
+}
+
 export function containersList(): Promise<ContainerDto[]> {
   return invokeCommand<ContainerDto[]>("containers_list");
 }

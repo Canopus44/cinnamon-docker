@@ -1,6 +1,7 @@
 <script lang="ts">
   import { listen, type UnlistenFn } from "@tauri-apps/api/event";
   import { onMount, tick } from "svelte";
+  import { normalizeError } from "./lib/api/client";
   import type { DaemonConnectionPayload, DaemonStatus, DockerEvent } from "./lib/api/types";
   import AppShell from "./lib/components/AppShell.svelte";
   import ShortcutsDialog from "./lib/components/ShortcutsDialog.svelte";
@@ -18,6 +19,7 @@
   import { isResourceSection, resources } from "./lib/stores/resources.svelte";
   import { search } from "./lib/stores/search.svelte";
   import { settings } from "./lib/stores/settings.svelte";
+  import { toasts } from "./lib/stores/toasts.svelte";
 
   const fallbackInterval = 10_000;
   const refreshEvery = 3;
@@ -48,6 +50,29 @@
       const active = router.route.section;
       if (isResourceSection(active)) void resources.refresh(active);
     }, eventDebounce);
+  }
+
+  function onTrayNavigate(payload: unknown): void {
+    if (typeof payload !== "string" || !isResourceSection(payload)) return;
+    router.navigate(`#/${payload}`);
+  }
+
+  function onTrayRefresh(): void {
+    void daemon.refresh(true);
+    refreshActive();
+  }
+
+  function onTrayError(payload: unknown): void {
+    const error = normalizeError(payload);
+    toasts.push({
+      kind: "error",
+      title: error.message,
+      message: error.action ?? undefined,
+    });
+  }
+
+  function onSingleInstance(): void {
+    void daemon.refresh(true).then(() => resources.loadAll());
   }
 
   function isEditable(target: EventTarget | null): boolean {
@@ -136,6 +161,10 @@
     register(
       listen<DaemonConnectionPayload>("daemon://disconnected", () => void daemon.refresh(true)),
     );
+    register(listen("tray://navigate", (event) => onTrayNavigate(event.payload)));
+    register(listen("tray://refresh", () => onTrayRefresh()));
+    register(listen("tray://error", (event) => onTrayError(event.payload)));
+    register(listen("single-instance", () => onSingleInstance()));
 
     fallbackTimer = setInterval(() => {
       fallbackTicks += 1;

@@ -1,18 +1,23 @@
 <script lang="ts">
+  import { LogOut } from "lucide-svelte";
   import { onMount } from "svelte";
-  import { appInfo, normalizeError } from "../api/client";
+  import { appInfo, appQuit, normalizeError } from "../api/client";
   import type { AppError, AppInfo } from "../api/types";
   import Button from "../components/Button.svelte";
+  import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import ErrorState from "../components/ErrorState.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import Skeleton from "../components/Skeleton.svelte";
   import { daemon } from "../stores/daemon.svelte";
+  import { toasts } from "../stores/toasts.svelte";
 
   const repository = "https://github.com/Canopus44/cinnamon-docker";
 
   let info = $state<AppInfo | null>(null);
   let error = $state<AppError | null>(null);
   let loading = $state(true);
+  let quitOpen = $state(false);
+  let quitting = $state(false);
 
   async function load(): Promise<void> {
     loading = true;
@@ -23,6 +28,23 @@
       error = normalizeError(caught);
     } finally {
       loading = false;
+    }
+  }
+
+  async function quit(): Promise<void> {
+    quitting = true;
+    try {
+      await appQuit();
+    } catch (caught) {
+      const failure = normalizeError(caught);
+      toasts.push({
+        kind: "error",
+        title: "No se pudo cerrar la aplicación",
+        message: failure.message,
+      });
+    } finally {
+      quitting = false;
+      quitOpen = false;
     }
   }
 
@@ -73,8 +95,26 @@
         </dd>
       </div>
     </dl>
+
+    <div class="about__actions">
+      <Button size="sm" variant="secondary" disabled={quitting} onclick={() => (quitOpen = true)}>
+        {#snippet icon()}
+          <LogOut class="icon icon--sm" aria-hidden="true" />
+        {/snippet}
+        Salir
+      </Button>
+    </div>
   </div>
 {/if}
+
+<ConfirmDialog
+  bind:open={quitOpen}
+  title="Salir de Docker Cinnamon"
+  message="Se cerrará la aplicación. El motor y los contenedores en marcha seguirán funcionando."
+  confirmLabel="Salir"
+  busy={quitting}
+  onconfirm={() => void quit()}
+/>
 
 <style>
   .about__panel {
@@ -105,4 +145,11 @@
     overflow-wrap: anywhere;
   }
 
+  .about__actions {
+    display: flex;
+    gap: var(--control-gap);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: var(--border-width) solid var(--color-border);
+  }
 </style>

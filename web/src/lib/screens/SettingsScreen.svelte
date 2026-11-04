@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { RefreshCw } from "lucide-svelte";
+  import { LogOut, RefreshCw } from "lucide-svelte";
+  import { appQuit, normalizeError } from "../api/client";
   import Button from "../components/Button.svelte";
+  import ConfirmDialog from "../components/ConfirmDialog.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import SegmentedControl from "../components/SegmentedControl.svelte";
   import Select from "../components/Select.svelte";
@@ -14,6 +16,8 @@
     type ThemeMode,
     type TransparencyMode,
   } from "../stores/settings.svelte";
+  import { toasts } from "../stores/toasts.svelte";
+  import EngineSection from "./settings/EngineSection.svelte";
 
   const themeValues = ["system", "light", "dark"] as const;
   const motionValues = ["system", "reduced"] as const;
@@ -55,6 +59,9 @@
     { value: "100000", label: "100 000 líneas" },
   ];
 
+  let quitOpen = $state(false);
+  let quitting = $state(false);
+
   function isOneOf<T extends string | number>(
     value: string | number,
     values: readonly T[],
@@ -89,6 +96,23 @@
     if (isOneOf<LogBufferSize>(size, logValues)) settings.setLogBuffer(size);
   }
 
+  async function quit(): Promise<void> {
+    quitting = true;
+    try {
+      await appQuit();
+    } catch (caught) {
+      const error = normalizeError(caught);
+      toasts.push({
+        kind: "error",
+        title: "No se pudo cerrar la aplicación",
+        message: error.message,
+      });
+    } finally {
+      quitting = false;
+      quitOpen = false;
+    }
+  }
+
   const stateLabel = $derived.by(() => {
     if (daemon.loading && !daemon.status) return "Conectando";
     switch (daemon.status?.state) {
@@ -104,6 +128,8 @@
         return "Conectando";
     }
   });
+
+  const canManageEngine = $derived(daemon.status?.canManageEngine === true);
 </script>
 
 <PageHeader title="Ajustes" subtitle="Preferencias de la interfaz y conexión con Docker." />
@@ -213,6 +239,16 @@
         <dt>API</dt>
         <dd class="mono">{daemon.status?.apiVersion ?? "No disponible"}</dd>
       </div>
+      <div>
+        <dt>Sistema</dt>
+        <dd class="mono">
+          {daemon.status?.os ?? "No disponible"} / {daemon.status?.arch ?? "No disponible"}
+        </dd>
+      </div>
+      <div>
+        <dt>Nombre</dt>
+        <dd class="mono truncate">{daemon.status?.name ?? "No disponible"}</dd>
+      </div>
     </dl>
 
     {#if daemon.error}
@@ -234,13 +270,41 @@
     </div>
   </section>
 
+  {#if canManageEngine}
+    <section class="settings__section" aria-labelledby="settings-engine">
+      <h2 class="settings__title" id="settings-engine">Motor</h2>
+      <EngineSection />
+    </section>
+  {/if}
+
   <section class="settings__section" aria-labelledby="settings-about">
     <h2 class="settings__title" id="settings-about">Acerca de</h2>
     <p class="settings__hint">
       Versión, licencia y enlace al repositorio en <a href="#/about">Acerca de</a>.
     </p>
+
+    <div class="settings__actions">
+      <Button size="sm" variant="secondary" disabled={quitting} onclick={() => (quitOpen = true)}>
+        {#snippet icon()}
+          <LogOut class="icon icon--sm" aria-hidden="true" />
+        {/snippet}
+        Salir de Docker Cinnamon
+      </Button>
+    </div>
+    <p class="settings__hint">
+      Cierra la ventana y la aplicación. Los contenedores en marcha siguen funcionando.
+    </p>
   </section>
 </div>
+
+<ConfirmDialog
+  bind:open={quitOpen}
+  title="Salir de Docker Cinnamon"
+  message="Se cerrará la aplicación. El motor y los contenedores en marcha seguirán funcionando."
+  confirmLabel="Salir"
+  busy={quitting}
+  onconfirm={() => void quit()}
+/>
 
 <style>
   .settings {

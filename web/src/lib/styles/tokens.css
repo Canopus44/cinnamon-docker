@@ -181,6 +181,7 @@
   --layout-content-max: 90rem;
   --layout-panel-width: 24rem;
   --layout-content-padding: var(--space-6);
+  --panel-code-height: 60vh;
 
   /* Materiales */
   --material-sidebar-bg: rgba(21, 26, 33, 0.88);

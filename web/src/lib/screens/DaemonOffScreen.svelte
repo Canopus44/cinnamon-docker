@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { Boxes, Copy, RefreshCw } from "lucide-svelte";
+  import { Boxes, CirclePlay, Copy, RefreshCw } from "lucide-svelte";
+  import { engineStart, normalizeError } from "../api/client";
   import Button from "../components/Button.svelte";
   import IconButton from "../components/IconButton.svelte";
   import { daemon } from "../stores/daemon.svelte";
+  import { resources } from "../stores/resources.svelte";
   import { toasts } from "../stores/toasts.svelte";
+  import { copyText } from "./settings/clipboard";
 
   const isMac = /Mac/i.test(navigator.platform) || /Macintosh/i.test(navigator.userAgent);
   const isWindows = /Win/i.test(navigator.platform);
@@ -12,42 +15,58 @@
   const startCommand = "sudo systemctl start docker";
   const groupCommand = "sudo usermod -aG docker $USER";
 
+  let starting = $state(false);
+
+  const statusError = $derived(daemon.status?.error ?? daemon.error);
+
   const title = $derived.by(() => {
     if (daemon.hasPermissionError) return "Sin permiso para el socket";
     if (daemon.isStopped) return "Docker no está en ejecución";
     return "No se pudo conectar con Docker";
   });
 
-  const message = $derived(
-    daemon.error?.message ??
-      daemon.status?.error?.message ??
-      "El daemon de Docker no respondió.",
-  );
+  const message = $derived(statusError?.message ?? "El daemon de Docker no respondió.");
 
-  const commands = $derived(
-    daemon.hasPermissionError ? [groupCommand] : [startCommand, groupCommand],
-  );
+  const commands = $derived.by(() => {
+    if (daemon.hasPermissionError) return [groupCommand];
+    if (daemon.isStopped && isLinux) return [startCommand];
+    return [];
+  });
+
+  const canManageEngine = $derived(daemon.status?.canManageEngine === true);
 
   async function copy(text: string): Promise<void> {
+    const copied = await copyText(text);
+    toasts.push(
+      copied
+        ? { kind: "success", title: "Comando copiado" }
+        : { kind: "error", title: "No se pudo copiar el comando" },
+    );
+  }
+
+  async function startEngine(): Promise<void> {
+    starting = true;
     try {
-      await navigator.clipboard.writeText(text);
-      toasts.push({ kind: "success", title: "Comando copiado" });
-      return;
-    } catch {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      const copied = document.execCommand("copy");
-      area.remove();
-      if (copied) {
-        toasts.push({ kind: "success", title: "Comando copiado" });
-      } else {
-        toasts.push({ kind: "error", title: "No se pudo copiar el comando" });
-      }
+      const status = await engineStart();
+      daemon.apply(status);
+      await resources.loadAll();
+      toasts.push({
+        kind: "success",
+        title: "Motor iniciado",
+        message:
+          status.state === "running"
+            ? `Docker ${status.version ?? "en ejecución"}`.trim()
+            : "El motor no está en ejecución todavía",
+      });
+    } catch (caught) {
+      const error = normalizeError(caught);
+      toasts.push({
+        kind: "error",
+        title: "No se pudo iniciar el motor",
+        message: error.action ?? error.message,
+      });
+    } finally {
+      starting = false;
     }
   }
 </script>
@@ -61,16 +80,22 @@
     <h2 class="daemon-off__title" id="daemon-off-title">{title}</h2>
     <p class="daemon-off__message">{message}</p>
 
-    {#if daemon.error?.detail}
+    {#if statusError?.detail}
       <details class="daemon-off__details">
         <summary>Detalles técnicos</summary>
-        <pre class="mono">{daemon.error.detail}</pre>
+        <pre class="mono">{statusError.detail}</pre>
       </details>
     {/if}
 
-    {#if isLinux}
+    {#if commands.length > 0}
       <div class="daemon-off__help">
-        <p class="daemon-off__help-title">En Linux:</p>
+        <p class="daemon-off__help-title">
+          {#if daemon.hasPermissionError}
+            Añade tu usuario al grupo docker y cierra la sesión para que se aplique:
+          {:else}
+            En Linux, arranca el servicio:
+          {/if}
+        </p>
         {#each commands as command (command)}
           <div class="daemon-off__command">
             <code class="mono">{command}</code>
@@ -83,21 +108,44 @@
             </IconButton>
           </div>
         {/each}
+        {#if daemon.hasPermissionError}
+          <p class="daemon-off__hint">
+            Cierra la sesión y vuelve a entrar para que el grupo nuevo tenga efecto.
+          </p>
+        {/if}
       </div>
-    {:else}
+    {:else if daemon.isStopped}
       <p class="daemon-off__help-title">Abre Docker Desktop y espera a que el motor arranque.</p>
     {/if}
 
-    {#if daemon.error?.action}
-      <p class="daemon-off__hint">{daemon.error.action}</p>
+    {#if statusError?.action && !daemon.hasPermissionError}
+      <p class="daemon-off__hint">{statusError.action}</p>
     {/if}
 
-    <Button loading={daemon.loading} onclick={() => void daemon.retry()}>
-      {#snippet icon()}
-        <RefreshCw class="icon icon--sm" aria-hidden="true" />
-      {/snippet}
-      Reintentar
-    </Button>
+    <p class="daemon-off__hint">Reintentando cada 10 s mientras el motor no responda.</p>
+
+    <div class="daemon-off__actions">
+      <Button loading={daemon.loading} onclick={() => void daemon.retry()}>
+        {#snippet icon()}
+          <RefreshCw class="icon icon--sm" aria-hidden="true" />
+        {/snippet}
+        Reintentar
+      </Button>
+
+      {#if canManageEngine}
+        <Button
+          variant="secondary"
+          loading={starting}
+          disabled={daemon.loading}
+          onclick={() => void startEngine()}
+        >
+          {#snippet icon()}
+            <CirclePlay class="icon icon--sm" aria-hidden="true" />
+          {/snippet}
+          Iniciar motor
+        </Button>
+      {/if}
+    </div>
   </div>
 </section>
 
@@ -192,5 +240,11 @@
     color: var(--color-text-subtle);
     font-size: var(--text-xs);
     line-height: var(--leading-xs);
+  }
+
+  .daemon-off__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--control-gap);
   }
 </style>

@@ -25,6 +25,7 @@ export type DaemonStatus = {
   name: string | null;
   error: AppError | null;
   canStartEngine: boolean;
+  canManageEngine: boolean;
 };
 
 export type PortDto = {
