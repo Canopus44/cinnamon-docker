@@ -1,205 +1,203 @@
 # Problemas frecuentes
 
-## `pkexec` no muestra el diálogo o falla sin mensaje
+## El daemon está apagado
 
-El proceso GUI puede no heredar el `PATH` ni tener una sesión polkit completa.
-Copia el comando del banner de error (botón *Copiar comando*) y ejecútalo en
-una terminal:
+Si la app muestra el daemon como desconectado, comprueba el servicio:
 
 ```bash
-pkexec /usr/bin/systemctl start docker.socket docker
-pkexec /usr/bin/systemctl stop docker.socket docker
+systemctl is-active docker
 ```
 
-Si `pkexec` no existe, la app cae a `systemctl` directo; necesitas permisos o
-`sudo systemctl …` a mano. Comprueba el agente polkit:
+Enciéndelo desde la app con el botón de motor, o a mano:
 
 ```bash
-systemctl status polkit
+sudo systemctl start docker.socket docker
 ```
 
-## Al arrancar, el socket reactiva `dockerd`
+El orden importa: primero el socket, después el servicio. Al detener, al revés.
 
-`docker.socket` está activo aunque `docker.service` no: cualquier consulta al
-socket (incluido un `docker ps`) arranca el servicio. Por eso la app no
-consulta el daemon con el motor apagado y **Detener motor** ejecuta
-`stop docker.socket docker` en ese orden. Si el motor vuelve solo:
-
-```bash
-systemctl status docker.socket
-sudo systemctl stop docker.socket
-```
-
-## Contenedores que mueren con exit 137
-
-Exit 137 = `SIGKILL`, casi siempre OOM. En Cinnamon, dos `ng serve`
-(`chat-frontend` y `erp-frontend`) en paralelo agotan la RAM. La app usa
-**Levantar cinnamon** en serie: un servicio cada vez y esperando `healthy`. No
-uses `docker compose up -d` a secas para el stack completo.
-
-Revisa el consumo por contenedor en las tarjetas (CPU/RAM) o:
-
-```bash
-docker stats --no-stream
-free -h
-```
-
-## CPU/RAM muestran `—`
-
-- El contenedor está parado: no hay métricas.
-- Aún no llegó la primera muestra: `docker stats --no-stream` tarda ~2 s y se
-  consulta cada 5 s; espera un ciclo o pulsa *Refrescar*.
-- El motor está apagado: la app no consulta el daemon a propósito.
-- `docker stats` falló (permisos, daemon caído): el motivo aparece en el log.
+Si `docker.service` está parado pero `docker.socket` sigue activo, cualquier
+consulta al socket reactiva el servicio. Por eso la app detiene ambos.
 
 ## `permission denied` en `/var/run/docker.sock`
 
-El usuario debe pertenecer al grupo `docker`:
+El usuario tiene que estar en el grupo `docker`:
 
 ```bash
 sudo usermod -aG docker "$USER"
 ```
 
-Cierra la sesión y vuelve a entrar (o `newgrp docker`) para que el grupo se
-aplique. La app no usa `sudo` para el CLI de Docker: sólo para `systemctl`.
+Cierra sesión y vuelve a entrar. `newgrp docker` aplica el grupo sólo en la
+terminal actual y no arregla una sesión gráfica ya abierta.
 
-## La ruta de compose no existe
-
-Abre **Ajustes** y escribe la ruta correcta del compose. Se guarda en
-`~/.config/cinnamon-docker/settings.json`; si el campo está vacío se usa
-`CINNAMON_DOCKER_COMPOSE` y, si no, la ruta por defecto.
+Comprueba el resultado:
 
 ```bash
-cinnamon-docker --help   # muestra la ruta efectiva
+docker ps
 ```
 
-Debe ser un `docker-compose.yml` válido y Docker Compose v2 debe estar
-instalado (`docker compose version`). Cambiar la ruta no reinicia contenedores.
+Si sigue fallando, revisa el propietario del socket y los permisos del servicio.
 
-## La consola no ejecuta o el comando falla
+## Falta WebKitGTK y la app no arranca
 
-- El botón **Consola** sólo está activo con el contenedor en marcha.
-- Pulsa **Ejecutar** o Enter en el campo; si el campo está vacío no se lanza.
-- La imagen debe traer `sh`: se ejecuta
-  `docker exec <id|name> sh -lc "<comando>"`. Si no existe, prueba otra imagen o
-  instala una shell.
-- No hay TTY. `top`, `bash` interactivo o `vim` no funcionan; usa comandos no
-  interactivos (`ls`, `cat`, `env`, `ps`).
-- El código de salida y la salida combinada (stdout+stderr) aparecen en el
-  modal; la salida se recorta a las últimas 200 líneas. El comando se
-  interrumpe a los 60 s; si necesitas algo más largo, ejecútalo fuera de la
-  consola o divídelo.
-- Reproduce el comando a mano para aislar permisos o rutas:
-  `docker exec <nombre> sh -lc 'echo hola; uname -s'`.
-
-## Ajustes no se guardan
-
-La configuración vive en `~/.config/cinnamon-docker/settings.json` (respeta
-`XDG_CONFIG_HOME`). Si no persiste, revisa permisos del directorio y que
-`HOME`/`XDG_CONFIG_HOME` estén definidos. Un JSON inválido o campos ausentes
-caen en los valores por defecto; los números fuera de rango se recortan a
-1–60 s (refresco) y 2–120 s (métricas). El efecto 3D se apaga con
-`"depth": false`.
-
-## El efecto 3D no se nota
-
-Comprueba **Ajustes → Efecto 3D**. Con `depth: false` los botones y tarjetas se
-pintan planos; el cambio se aplica al guardar. En temas claros el bisel es sutil
-por diseño.
-
-## No aparece el icono en la bandeja
-
-La app usa StatusNotifierItem (SNI) vía `ksni`. Comprueba que el escritorio
-tiene un watcher:
+Tauri necesita WebKitGTK 4.1. Si el binario falla al iniciar con un error de
+biblioteca compartida:
 
 ```bash
-busctl --user list | grep -i StatusNotifierWatcher
+ldd $(which cinnamon-docker) | grep "not found"
 ```
 
-- KDE Plasma lo trae activo (`kded6`).
-- GNOME necesita la extensión *AppIndicator and KStatusNotifierItem Support*.
-- Cinnamon moderno usa `xapp-sn-watcher`; en versiones antiguas puede no haber
-  SNI.
-- Si no hay watcher, el log muestra `Bandeja no disponible: …` y cerrar la
-  ventana termina la app (no se queda en segundo plano).
-- Si el icono no está instalado, se usa el pixmap procedural; no es un fallo.
-
-## Cerrar la ventana la oculta y no sé cómo salir
-
-Con bandeja disponible, cerrar la ventana la oculta y mantiene la app y el
-refresco. Para terminar de verdad:
-
-- Pulsa **Salir** en el panel *Actividad* (arriba a la derecha), o
-- abre el menú del icono de la bandeja y elige **Salir**.
-
-Si no hay bandeja, cerrar la ventana termina la app normalmente.
-
-## El tema no cambia o no persiste
-
-El toggle **Claro/Oscuro** está en el header y aplica en caliente. La
-preferencia se guarda en:
-
-```
-~/.config/cinnamon-docker/theme
-```
-
-Una línea: `light` o `dark`. Respeta `XDG_CONFIG_HOME`. Si el archivo no se
-puede escribir, la app sigue funcionando pero no recuerda el cambio. Revisa
-permisos del directorio y que `HOME`/`XDG_CONFIG_HOME` estén definidos.
-
-## El icono SVG no se ve en el lanzador
-
-`install.sh` copia `assets/icon.svg` a:
-
-```
-~/.local/share/icons/hicolor/scalable/apps/cinnamon-docker.svg
-```
-
-y el `.desktop` usa `Icon=cinnamon-docker`. Si el lanzador sigue mostrando un
-icono genérico:
+En Arch:
 
 ```bash
-gtk-update-icon-cache -q -t ~/.local/share/icons/hicolor
-update-desktop-database -q ~/.local/share/applications
+sudo pacman -S webkit2gtk-4.1 gtk3 librsvg
 ```
 
-Cierra y vuelve a abrir el menú de aplicaciones. En KDE puede tardar un
-refresco de caché. El icono de la bandeja tiene fallback propio y no depende de
-este archivo.
-
-## `install.sh` dice que falta el binario
-
-Compila primero:
+En Debian y Ubuntu:
 
 ```bash
-cargo build --release -j 2
-./install.sh
+sudo apt install libwebkit2gtk-4.1-dev librsvg2-dev libgtk-3-dev
 ```
 
-El script no compila por ti. Instala en `~/.local` por defecto; usa
-`PREFIX=/otra/ruta ./install.sh` si quieres otro prefijo (sin root).
+## No aparece el icono de la bandeja
 
-## Wayland: ventana vacía o error de EGL/GL
+La bandeja necesita `libayatana-appindicator` y un escritorio que la soporte.
 
-La app usa el renderer `glow` con backend `x11`. En Wayland corre vía
-XWayland; si el compositor lo bloquea o falta GL:
+En Arch:
 
 ```bash
-# forzar X11/XWayland
-WAYLAND_DISPLAY= ./target/release/cinnamon-docker
+sudo pacman -S libayatana-appindicator
 ```
 
-Asegúrate de tener `libgl1-mesa`/`mesa` y `libxkbcommon` instalados. Los
-errores de arranque de `eframe` van a la terminal desde la que lanzas el
-binario.
-
-## Las stats van 5 s por detrás
-
-Es intencionado: `docker stats --no-stream` tarda ~2 s por muestra y corre en
-su propio hilo con cadencia configurable en **Ajustes** (2–120 s; defecto 5 s),
-para no bloquear la UI ni competir con el refresco de `docker ps` (2 s por
-defecto). Para un dato puntual:
+En Debian y Ubuntu:
 
 ```bash
-docker stats --no-stream --format json
+sudo apt install libappindicator3-dev
 ```
+
+Si la biblioteca está pero el icono no sale, el escritorio puede no tener
+soporte de bandeja. En GNOME hace falta una extensión de AppIndicator. En
+escritorios sin bandeja, cerrar la ventana termina la app en vez de ocultarla.
+
+## Ventana vacía o problemas de render en Wayland
+
+La app funciona en Wayland, pero algunos compositores dan problemas con WebKitGTK.
+Si la ventana sale en blanco o el render falla, fuerza X11:
+
+```bash
+GDK_BACKEND=x11 cinnamon-docker
+```
+
+Si con X11 funciona, el problema está en la ruta Wayland del compositor. Revisa
+también que las bibliotecas de GTK y WebKitGTK estén completas.
+
+## El pull de una imagen privada falla con 401
+
+La app no gestiona credenciales de registros privados. Un 401 significa que el
+daemon no tiene sesión iniciada en ese registro. Haz login con el CLI y vuelve a
+intentar:
+
+```bash
+docker login
+```
+
+El daemon guarda las credenciales y el pull posterior las usa.
+
+## `DOCKER_HOST` con TLS o contextos
+
+TLS no está soportado y se rechaza a propósito. La app falla si encuentra
+`DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH` o un `DOCKER_HOST` con `https://`.
+
+Tampoco se leen los contextos de `docker context`. La app usa `DOCKER_HOST`
+directo o el socket por defecto.
+
+Para conectar sin cifrar:
+
+```bash
+export DOCKER_HOST=unix:///var/run/docker.sock
+```
+
+Para un daemon remoto sin TLS:
+
+```bash
+export DOCKER_HOST=tcp://192.168.1.10:2375
+```
+
+## No hay pestaña Files
+
+La pestaña de archivos no existe en esta versión: el explorador de archivos del
+contenedor está fuera del alcance de v1. Usa la terminal o el CLI:
+
+```bash
+docker exec -it <contenedor> sh
+```
+
+## Los logs no abren
+
+- El contenedor tiene que existir y estar arrancado. Un contenedor parado no
+  produce logs en vivo.
+- Si el contenedor se reinicia en bucle, los logs llegan pero se cortan.
+- Si el registro está vacío, el contenedor no escribió nada en stdout ni stderr.
+
+Prueba desde el CLI para separar un fallo de la app de un fallo del contenedor:
+
+```bash
+docker logs --tail 100 <contenedor>
+```
+
+## La terminal no abre o se cierra al escribir
+
+La terminal abre un `exec` con TTY dentro del contenedor. Fallos habituales:
+
+- **Contenedor parado**: no hay proceso donde hacer `exec`. Arráncalo primero.
+- **Sin shell**: imágenes `distroless` o mínimas no traen `sh`. No hay nada que
+  ejecutar; usa otra imagen o un contenedor de depuración.
+- **Se cierra al escribir**: el proceso del contenedor terminó o el canal de
+  entrada dejó de aceptar datos. La escritura espera como máximo 2 s; pasado ese
+  plazo la sesión se da por muerta.
+- **Ctrl+C**: cancelar envía el byte `0x03` al proceso. Si el proceso no atiende
+  señales, no se detiene.
+
+Comprueba que el contenedor tiene shell:
+
+```bash
+docker exec <contenedor> sh -c "echo ok"
+```
+
+## El puerto 1420 está ocupado en desarrollo
+
+`npm run tauri dev` usa el puerto 1420. Si ya hay un Vite corriendo:
+
+```bash
+ss -ltnp | grep 1420
+```
+
+Cierra el proceso que lo ocupa y vuelve a lanzar. También puede ser una instancia
+anterior de la app que no terminó.
+
+## La app consume mucha RAM
+
+El WebView y la terminal pesan. Cada sesión de terminal y cada buffer de scroll
+suman. Si notas consumo alto:
+
+- Baja el buffer de la terminal en ajustes: 10k líneas en vez de 50k o 100k.
+- Cierra las pestañas de detalle que no uses; cada una mantiene su sesión.
+- Cierra la ventana si no la necesitas: con bandeja sigue viva, así que usa
+  Salir para terminar el proceso.
+
+Si el consumo aparece sólo con muchas sesiones abiertas, el límite de 64
+sesiones del registro es el techo; por debajo de eso el consumo depende del
+tamaño de los buffers.
+
+## Nada de lo anterior lo resuelve
+
+Comprueba primero si el fallo es de la app o del daemon:
+
+```bash
+docker ps
+cinnamon-docker --status
+```
+
+Si `docker ps` falla, el problema es Docker y no la app. Si `docker ps` funciona y
+la app no, revisa el mensaje de error que muestra la interfaz y el estado de la
+conexión en la barra superior.

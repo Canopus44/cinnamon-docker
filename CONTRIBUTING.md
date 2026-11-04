@@ -1,152 +1,109 @@
-# Contribuir a cinnamon-docker
+# Contribuir
 
-Gracias por el interés. Es una app de escritorio pequeña y de un solo binario:
-los cambios deben caber en `src/main.rs` sin añadir dependencias salvo que sea
-imprescindible. Dependencias actuales: `eframe`/`egui`, `serde_json` y `ksni`.
+Gracias por el interés. Antes de abrir un pull request, lee esta guía y ejecuta los checks.
 
-## Reportar un bug
+## Checks obligatorios
 
-Abre un issue con este contenido:
+Todo cambio debe pasar, en este orden:
 
-```
-Versión de cinnamon-docker:   (git describe / cargo metadata)
-Versión de Docker:            docker --version
-Compose:                      docker compose version
-Motor / socket:               systemctl is-active docker docker.socket
-Distro y escritorio:          (p. ej. Arch + KDE Wayland)
-Rust:                         cargo --version && rustc --version
-
-Pasos para reproducir:
-1.
-2.
-3.
-
-Esperado:
-Obtenido:
-
-Log:                          (copia el panel Actividad)
+```sh
+npm run check
+npm run build
+cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Si el problema es de la UI, adjunta una captura. No pegues rutas de tu home ni
-tokens. Para dudas de bandeja incluye
-`busctl --user list | grep -i StatusNotifierWatcher`.
+Un PR con cualquier check en rojo no se revisa. Si el cambio toca comportamiento, añade o ajusta pruebas en el mismo PR.
 
-## Entorno
+## Estilo
 
-- Linux con X11 o Wayland (vía XWayland).
-- Docker Engine + Compose v2 (`docker compose version`).
-- `polkit`/`pkexec` para iniciar/detener el motor.
-- Rust stable; dependencias de build en el README.
-- Watcher StatusNotifierItem para la bandeja (KDE Plasma; GNOME con
-  AppIndicator; Cinnamon con `xapp-sn-watcher`).
+### Frontend
 
-## Build y checks
+- Svelte 5 con runes (`$state`, `$derived`, `$effect`), no sintaxis de Svelte 4.
+- TypeScript estricto. Sin `any` implícito ni `@ts-ignore` sin justificar.
+- Componentes pequeños con una responsabilidad clara. La lógica reutilizable va fuera del componente.
+- Estilos con los tokens existentes. No introduzcas colores, espaciados o radios en crudo.
+- Accesibilidad: HTML semántico, etiquetas en controles, foco visible, navegación por teclado y contraste suficiente.
+- Respeta `prefers-reduced-motion`: toda animación nueva debe tener su variante sin movimiento.
 
-Antes de enviar un PR, todo esto debe pasar en limpio:
+### Backend
 
-```bash
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-cargo build --release
-xmllint --noout assets/*.svg
-desktop-file-validate packaging/cinnamon-docker.desktop
+- Rust estable, `rustfmt` y `clippy` sin avisos.
+- Sin `unwrap()` ni `expect()` en rutas de ejecución. Devuelve errores tipados y regístralos.
+- Los comandos Tauri validan la entrada y no exponen detalles internos al frontend.
+
+### General
+
+- Comentarios solo para el porqué, nunca para repetir el código.
+- Nada de dependencias nuevas sin justificarlo en el PR. Si una función cabe en pocas líneas, escríbela en lugar de añadir un crate o un paquete npm.
+
+## Commits
+
+Conventional Commits:
+
+```
+feat: añade prune de volúmenes
+fix: corrige resize del terminal al cambiar de pestaña
+docs: actualiza requisitos de WebKitGTK
+chore: sube bollard a 0.21.1
 ```
 
-Si `xmllint` o `desktop-file-validate` no están instalados, dilo en el PR; no
-los sustituyas por validaciones inventadas.
+Un commit por cambio lógico. Mensajes en imperativo y en español, igual que el resto del repo.
 
-- No dejes warnings de Clippy ni `#[allow(...)]` para silenciarlos: corrige el
-  código.
-- No uses `unwrap()`/`expect()` en rutas que ejecuta la UI (comandos, parseo de
-  salida de Docker, pintado). En tests y constantes sí es aceptable.
-- Añade un test cuando toques parseo (`parse_pct`, `parse_bytes`,
-  `health_from`, `short_image`, `group_key`, `clip_tail`, `parse_settings`,
-  `ThemeMode::parse`, `resolve_compose_file`) o cualquier rama nueva.
-- El patrón de Enter en campos de texto es `lost_focus && key_pressed(Enter)`
-  (por ejemplo en la Consola); úsalo en vez de capturar teclas globales.
+## Cómo probar con Docker
 
-## Estilo de UI
+1. Arranca el daemon y comprueba que responde:
 
-- Usa `pal()`/`Palette` para todos los colores; no hardcodees `Color32` en
-  widgets. Si añades un token, añádelo a ambas paletas y a su test de contraste.
-- Prueba **claro y oscuro**. Capturas mínimas: 1320×840 y 980×560. Revisa que
-  el header no se solape, que el log se pueda redimensionar y que las tarjetas
-  no recorten acciones.
-- Mantén el contraste AA para texto y texto secundario sobre tarjetas; los
-  estados deshabilitados pueden ser más tenues.
-- Reutiliza `pill`, `dot_pill`, `soft_button`, `summary_card`, `meter` y
-  `stat_text` antes de inventar estilos.
-- No añadas blur real: egui no lo tiene; usa superficies/alpha como el resto.
-- Reutiliza `depth_surface`, `primary_button` y `paint_bevel`; no dupliques
-  sombras/biseles a mano. El efecto debe poder apagarse con `depth: false` sin
-  perder legibilidad.
-- Iconos de app en SVG (`assets/`); los iconos de acciones in-app son texto
-  accesible, no SVG en runtime (evita dependencias pesadas de renderizado).
+```sh
+docker info
+```
 
-## Pruebas manuales de bandeja
+2. Levanta un entorno de prueba con contenedores en varios estados:
 
-Con la app abierta y un watcher SNI:
+```sh
+docker run -d --name prueba-nginx nginx:alpine
+docker run -d --name prueba-pausa alpine sleep 3600
+docker pause prueba-pausa
+```
 
-1. El icono aparece en la bandeja (`busctl --user list | grep StatusNotifierItem`).
-2. Cerrar la ventana la oculta; el proceso y el icono siguen vivos.
-3. *Abrir panel* o clic izquierdo restaura la ventana.
-4. *Salir* termina el proceso.
-5. Sin watcher (por ejemplo `DBUS_SESSION_BUS_ADDRESS` inválido), cerrar la
-   ventana debe terminar la app.
+3. Ejecuta la app en modo desarrollo:
 
-No dispares *Detener motor* en las pruebas: apaga todos los contenedores.
+```sh
+npm run tauri dev
+```
 
-## Pruebas manuales de consola
+4. Verifica al menos:
+   - Lista, búsqueda, filtros y agrupación.
+   - Iniciar, detener, reiniciar, pausar y reanudar.
+   - Eliminar con y sin volúmenes anónimos.
+   - Logs con follow, búsqueda y timestamps.
+   - Terminal con `bash` y con `sh`.
+   - Stats con datos y con el contenedor detenido.
+   - Pull de una imagen y ejecución desde imagen.
+   - Crear, inspeccionar y eliminar volúmenes, incluido el aviso de uso.
+   - CLI: `--status`, `--containers`, `--images`, `--volumes` y `--help`.
+   - Temas claro, oscuro y sistema, además de movimiento reducido.
 
-Con un contenedor en marcha:
+5. Limpia el entorno:
 
-1. Pulsa **Consola** en su tarjeta; el modal muestra el nombre y el estado.
-2. Escribe `echo hola; uname -s` y pulsa Enter: aparece la salida y el código 0.
-3. Repite con el botón **Ejecutar** y con un comando que falle (`exit 3`):
-   debe mostrarse el código 3.
-4. Prueba un contenedor parado: **Consola** debe estar deshabilitado.
-5. Cierra el modal y reábrelo: el historial del contenedor se conserva (máx. 20).
+```sh
+docker rm -f prueba-nginx prueba-pausa
+```
 
-No ejecutes comandos destructivos dentro del contenedor.
+Prueba también el caso de daemon detenido y el de `DOCKER_HOST` apuntando a un socket inexistente.
 
-## Estilo de código
+## Compatibilidad
 
-- UI, mensajes, comentarios y documentación **en español**.
-- Sigue la estructura existente: secciones `// ── nombre ──`, helpers de tema
-  (`pill`, `meter`, `stat_text`, `soft_button`) en vez de estilos ad hoc.
-- Comentarios sólo para el *porqué* (p. ej. socket antes que servicio); el
-  *qué* lo dice el código.
-- Hilos + `mpsc`; no añadas un runtime async propio. `ksni` ya usa `async-io`
-  internamente.
-- No borres contenedores ni volúmenes ni añadas operaciones destructivas.
+- No rompas el arranque en Linux ni la compilación en macOS y Windows. Si no puedes probar una plataforma, dilo en el PR.
+- Mantén el formato de las salidas de la CLI y los códigos de salida. Son interfaz pública.
+- Los cambios de comportamiento destructivo necesitan confirmación explícita en la UI.
+- No cambies la ubicación de las preferencias en `localStorage` sin migración.
+- La app no debe requerir permisos nuevos ni telemetría.
 
-## Commits y ramas
+## Pull requests
 
-- Ramas: `feat/<tema>`, `fix/<tema>`, `docs/<tema>`.
-- Commits en [Conventional Commits](https://www.conventionalcommits.org/):
-  `feat: selector de proyecto genérico`, `fix: no consulta el daemon con el
-  motor apagado`.
-- Un commit = un cambio coherente; no mezcles formateo masivo con lógica.
-
-## Checklist de PR
-
-- [ ] `cargo fmt --check`, Clippy, tests y build release en verde.
-- [ ] SVG y `.desktop` validados (si hay herramientas).
-- [ ] Capturas antes/después en claro y oscuro si cambia la UI.
-- [ ] Sin secretos, rutas personales nuevas ni logs.
-- [ ] La CLI (`--status`, `--containers`, `--help`) sigue funcionando y sale
-      con 0.
-- [ ] `CINNAMON_DOCKER_COMPOSE` y `--help` muestran la ruta correcta.
-- [ ] Bandeja: cerrar oculta, reabrir y Salir probados.
-- [ ] Consola: Enter, botón, contenedor parado e historial probados.
-- [ ] Ajustes: guardar, reiniciar y verificar `settings.json`; 3D on/off.
-- [ ] No se rompe ningún invariante de `docs/architecture.md` (socket,
-      arranque serie + `healthy`, confirmación al detener el motor, no borrar).
-
-## Nota sobre el compose por defecto
-
-`DEFAULT_COMPOSE_FILE` es la ruta del proyecto Cinnamon del autor y `SERVICES`
-sus 8 servicios. No cambies esos valores por los tuyos en un PR: usa
-`CINNAMON_DOCKER_COMPOSE` para la ruta. Para otro stack con orden serie propio,
-propón el cambio en un issue antes de tocar `SERVICES`.
+- Describe el problema, la solución y cómo lo probaste.
+- Incluye capturas si cambia la interfaz.
+- Mantén el diff acotado. Un PR grande se divide.
+- Actualiza `README.md` o `docs/` si el cambio afecta a uso, requisitos o arquitectura.

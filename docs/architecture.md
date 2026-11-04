@@ -1,238 +1,268 @@
 # Cómo funciona
 
-Documento técnico de `cinnamon-docker`. Todo el código vive en `src/main.rs`
-(~4200 líneas); el binario es único y no hay librería ni módulos. Dependencias:
-`eframe`/`egui` (UI), `serde_json` (salida de Docker) y `ksni` (bandeja SNI).
+Documento técnico de `cinnamon-docker` 0.4.0. La app es Tauri 2.12.5: el backend
+es Rust y el frontend es Svelte 5 sobre Vite 8 con TypeScript. El backend habla
+con el daemon por `bollard` 0.21.1; el frontend nunca toca Docker directamente,
+sólo llama comandos por `invoke` y escucha eventos.
 
-## Mapa de secciones
+## Mapa de módulos
 
-`src/main.rs` está dividido por comentarios `// ── nombre ──`:
+Backend en `src-tauri/src`:
 
-| Sección | Contenido |
+| Ruta | Contenido |
 |---|---|
-| `tema` | `ThemeMode`, `Palette`, `LIGHT_PALETTE`/`DARK_PALETTE`, `CURRENT_MODE`, `pal()`, `theme_path`, `load_theme`/`save_theme`, `apply_theme`, `paint_window_background`, `theme_switch`, `Settings`, `parse_settings`, `load_settings`/`save_settings`, `settings_path`, `depth_surface`, `primary_button`, `paint_bevel`, `DEPTH_ENABLED` y helpers (`tint`, `pill`, `dot_pill`, `meter`, `stat_text`, `soft_button`, `brand_mark`, `summary_card`, `clipped_label`). |
-| `ejecución de comandos` | `CmdOut`, `run`, `run_merged`, `docker_bin`, `systemctl_bin`, `pkexec_bin`, `compose`, `engine_command`, `engine_active`, `socket_active`, `engine_hint`. |
-| `estado de los servicios y contenedores` | `SvcState`, `Container`, `read_containers` (`docker ps -a`), `health_from`, `services_from`, `state_of`, `is_ready`, `group_key`. |
-| `métricas (docker stats)` | `Stats`, `parse_pct`, `parse_bytes`, `read_stats`, `human_bytes`. |
-| `mensajes del hilo de trabajo` | `Notice`, `enum Msg`, `spawn_refresh`, `spawn_stats`, `engine_action`, `container_action`, `cinnamon_serial_start`, `wait_ready`, `group_start`, `group_stop`, `exec_action`, `EXEC_OUTPUT_LINES`, `EXEC_HISTORY`. |
-| `bandeja` | `TrayAction`, `TrayState`, `CinnamonTray`, `impl ksni::Tray`, `tray_icon`, `installed_icon_name`. |
-| `app` | `struct App`, `impl App` (drenaje, header, resumen, tarjetas, log, modal), `impl eframe::App` (`logic` y `ui`). |
-| `CLI` | `cli_status`, `cli_containers`, `usage`, `main`. |
+| `main.rs` | Entrada del binario; delega en `lib.rs`. |
+| `lib.rs` | Constructor de la app Tauri, registro de comandos, plugins, bandeja y arranque. |
+| `state.rs` | `AppState` y `SessionRegistry`. |
+| `tray.rs` | Icono y menú de bandeja; emite eventos `tray://*`. |
+| `cli.rs` | Modo consola: `--status`, `--containers`, `--images`, `--volumes`, `--help`. |
+| `error.rs` | Tipo de error del backend y su conversión a mensaje para el frontend. |
+| `util.rs` | Helpers compartidos (formato, tiempo, cancelación). |
+| `docker/client.rs` | Conexión a bollard a partir de `DOCKER_HOST`. |
+| `docker/containers.rs` | Listar, arrancar, parar, reiniciar, inspeccionar contenedores. |
+| `docker/images.rs` | Listar imágenes, pull, borrado. |
+| `docker/volumes.rs` | Listar y borrar volúmenes. |
+| `docker/streams.rs` | Eventos, logs, stats y terminal. |
+| `docker/system.rs` | Info del daemon y versión. |
+| `docker/engine.rs` | Arranque y parada del motor por `systemctl`. |
+| `commands/daemon.rs` | Comandos de conexión, estado y motor. |
+| `commands/engine.rs` | Comandos de motor expuestos a la UI. |
+| `commands/containers.rs` | Comandos de contenedores. |
+| `commands/images.rs` | Comandos de imágenes. |
+| `commands/volumes.rs` | Comandos de volúmenes. |
+| `commands/streams.rs` | Comandos de logs, stats, terminal, eventos y pull. |
 
-## Modelo de hilos
+Frontend en `web/src`:
+
+| Ruta | Contenido |
+|---|---|
+| `lib/api` | Envoltorio de `invoke` y `Channel` por comando. |
+| `lib/components` | Piezas reutilizables (tablas, botones, diálogos, indicadores). |
+| `lib/containers` | Lógica y vistas de contenedores. |
+| `lib/motion` | Animaciones con `motion`. |
+| `lib/router` | Router por hash. |
+| `lib/screens` | Pantallas completas. |
+| `lib/stores` | Estado con runes de Svelte 5. |
+| `lib/styles` | Tokens CSS globales. |
+| `lib/utils` | Formato y helpers. |
+
+Dependencias de UI: `xterm.js` para la terminal, `motion` para animación,
+`floating-ui` para posicionamiento de popovers y `lucide-svelte` para iconos.
+
+## Flujo de una acción
+
+Ejemplo: pulsar **Parar** en un contenedor.
+
+1. La pantalla llama a un método del store; el store marca el recurso como
+   ocupado y deshabilita el botón.
+2. El store llama a `lib/api`, que hace `invoke("container_stop", { id })`.
+3. Tauri despacha al comando de `commands/containers.rs`, que toma el
+   `DockerClient` de `AppState`.
+4. El comando llama a `docker/containers.rs`, que usa bollard contra el daemon.
+5. El comando devuelve `Result` al frontend: éxito actualiza el store, error se
+   muestra al usuario con el mensaje del daemon.
+6. El cambio real llega además por el stream de eventos del daemon, y el
+   frontend recarga la lista afectada.
+
+Nada de este camino bloquea el hilo de UI: `invoke` es asíncrono y el trabajo
+pesado vive en el backend.
+
+## Estado y sesiones
+
+`AppState` guarda:
+
+- `RwLock<Option<DockerClient>>`: la conexión actual. `None` significa que no hay
+  daemon conectado; los comandos que lo necesitan fallan con un error claro.
+- `SessionRegistry`: registro de sesiones abiertas.
+
+El registro admite hasta 64 sesiones simultáneas. Cada sesión es un stream de
+tipo Logs, Stats, Terminal o Pull. Las cuatro son cancelables: la sesión guarda
+un `CancellationToken` y cancelar cierra la tarea en el backend.
+
+- Logs, Stats y Pull terminan cuando el token se dispara o el stream acaba.
+- Terminal mantiene además un canal de entrada para escribir al proceso del
+  contenedor. La escritura espera como máximo 2 s; si el canal no acepta datos en
+  ese plazo, la sesión se considera muerta.
+- Cancelar una terminal no mata el proceso a la fuerza: envía el byte `0x03`
+  (Ctrl+C) por el canal de entrada.
+
+Las sesiones se liberan al desmontar el componente que las abrió. Si el límite
+de 64 está lleno, abrir otra devuelve error en vez de crecer sin control.
+
+## Conexión
+
+`docker/client.rs` construye el cliente de bollard según `DOCKER_HOST`:
+
+- `unix:///ruta/al.sock` para socket local.
+- `tcp://host:puerto` para daemon remoto sin TLS.
+- `npipe://...` para named pipes de Windows.
+
+TLS no está soportado y se rechaza de forma explícita. La app falla con mensaje
+propio si detecta `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH` o un `DOCKER_HOST` con
+esquema `https://`. No hay descenso silencioso a conexión sin cifrar.
+
+Si `DOCKER_HOST` no está definida se usa el socket por defecto del sistema.
+
+`can_manage_engine` sólo es cierto en Linux: arrancar y parar el motor usa
+`systemctl`, que no existe en macOS ni Windows.
+
+## Motor
+
+`docker/engine.rs` ejecuta:
 
 ```
-main (UI egui: logic + ui)
- ├── spawn_refresh   cada 2 s   → docker ps -a + systemctl is-active + docker --version
- ├── spawn_stats     cada 5 s   → docker stats --no-stream (~2.1 s por muestra)
- ├── un hilo por acción        → engine_action / container_action / group_* / cinnamon_serial_start
- ├── un hilo por comando de Consola → docker exec <id|name> sh -lc <comando>
- └── hilo ksni (SNI)           → D-Bus org.kde.StatusNotifierWatcher + menú
+pkexec /usr/bin/systemctl start docker.socket docker
+pkexec /usr/bin/systemctl stop docker.socket docker
 ```
 
-- **main**: bucle de `eframe`; `logic` drena el canal y agenda trabajo, `ui` sólo
-  pinta. Ningún comando externo corre aquí: `docker ps` o `pkexec` bloquearían la
-  ventana.
-- **spawn_refresh**: lee motor, socket, versión y contenedores, y manda un solo
-  `Msg::Refresh`.
-- **spawn_stats**: hilo y cadencia propios porque `docker stats` tarda ~2 s;
-  con el refresco de 2 s competirían por el daemon y la UI iría a tirones.
-- **acciones**: cada operación abre su hilo, emite `Msg::Log` /
-  `Msg::ContainerBusy` / `Msg::Notice` y termina.
-- **bandeja**: `ksni::blocking` corre su propio hilo y registra el icono en el
-  watcher SNI. El menú sólo envía `Msg::Tray(TrayAction)`; la UI ejecuta la
-  acción. El `Sender` es clonado y no bloquea.
+Arranca el socket antes que el servicio y al parar los detiene en orden inverso:
+si se para sólo el servicio, la siguiente petición al socket lo relanza.
 
-Los hilos se comunican con `std::sync::mpsc::channel::<Msg>()`; `App` guarda
-`tx` y `rx` y hace `try_recv` en cada `logic`. Sin runtime async propio; `ksni`
-usa `async-io` internamente.
+Si `pkexec` no está disponible, cae a `systemctl` directo, que fallará sin
+privilegios y devuelve el error al usuario. El timeout de la operación es 180 s.
 
-## Enum `Msg`
+En macOS y Windows el comando de motor devuelve el error "En macOS y Windows,
+inicia Docker Desktop": la app no gestiona el motor fuera de Linux.
 
-| Variante | Efecto en `App` |
+## Streams
+
+`docker/streams.rs` cubre cuatro flujos.
+
+**Eventos.** Suscripción global a `/events` con filtros de tipo container, image
+y volume. El bucle reconecta con backoff `[1, 2, 5, 10, 30]` segundos. El
+contador se reinicia si la conexión duró 10 s o más, o si llegó al menos un
+evento. Emite al frontend:
+
+- `docker://event` con el evento del daemon.
+- `daemon://status` con el estado de la conexión.
+- `daemon://connected` al establecerla.
+- `daemon://disconnected` al perderla.
+
+**Logs.** Sigue la salida de un contenedor con las opciones `follow`,
+`timestamps` y `tail` que pida la UI. Cada sesión tiene su token de cancelación.
+
+**Stats.** Métricas por contenedor visible. Cada sesión abre su propio cliente,
+de modo que una sesión lenta no arrastra a las demás. Hay throttle de 1 s entre
+muestras.
+
+**Terminal.** `exec` con TTY y soporte de resize. La entrada va por el canal de
+la sesión; la salida se emite al frontend como datos crudos para xterm.js.
+
+**Pull.** Descarga de imagen con progreso incremental y cancelación por token.
+
+## Frontend
+
+- **Stores**: estado con runes de Svelte 5. Cada dominio (contenedores, imágenes,
+  volúmenes, daemon) tiene su store; las pantallas leen y escriben ahí, no en
+  variables locales.
+- **Canales**: los streams llegan por `ipc::Channel` de Tauri. El store se
+  suscribe al abrir la vista y se da de baja al cerrarla.
+- **Debounce**: los eventos del daemon se agrupan con 120 ms de retardo antes de
+  recargar, para que un `compose up` no dispare una recarga por contenedor.
+- **Polling de respaldo**: cada 30 s se refresca el estado por si se perdió un
+  evento; si el daemon está caído, cada 10 s.
+- **Router**: por hash. Rutas `#/containers`, `#/images`, `#/volumes`,
+  `#/settings`, `#/about`. Detalle en `#/containers/<id>/<tab>`,
+  `#/images/<id>` y `#/volumes/<name>`.
+- **Tokens**: `lib/styles` define color, espaciado, radios y tipografía. Los
+  componentes usan variables, no valores sueltos.
+- **Atajos**: `Ctrl+K` abre la búsqueda, `Ctrl+R` refresca, `?` abre la ayuda,
+  `1`/`2`/`3` cambian de sección y `Escape` cierra el diálogo o el panel abierto.
+
+## Bandeja
+
+`tray.rs` registra el icono y su menú: Abrir panel, Contenedores, Imágenes,
+Volúmenes, Actualizar, Iniciar/Detener motor y Salir.
+
+El menú no ejecuta lógica propia: emite eventos y el frontend actúa.
+
+- `tray://navigate` con la sección pedida.
+- `tray://refresh` para recargar.
+- `tray://error` si la acción falló.
+
+Con bandeja presente, cerrar la ventana la oculta y el proceso sigue vivo. Sin
+bandeja, cerrar termina la app. La instancia es única: el plugin de instancia
+única enfoca la ventana existente en lugar de abrir una segunda.
+
+## CLI
+
+`cli.rs` atiende el modo consola sin levantar la ventana:
+
+| Flag | Salida |
 |---|---|
-| `Refresh { active, socket_active, version, containers, error }` | Sustituye el estado del motor y la lista de contenedores; limpia stats si el motor está apagado. |
-| `Stats { rows, error }` | Sustituye el mapa de métricas (`HashMap<id|nombre, Stats>`). |
-| `Log(String)` | Añade una línea al `VecDeque` (cap 200). |
-| `EngineBusy(bool)` / `GlobalBusy(bool)` | Deshabilitan botones mientras dura la operación. |
-| `ContainerBusy { name, busy }` | Spinner por tarjeta. |
-| `Notice(Option<Notice>)` | Banner de éxito/error; un error puede traer el comando copiable. |
-| `ExecDone { target, command, output, ok, code }` | Añade una entrada al historial de Consola del contenedor (máx. 20), guarda el código de salida y libera su spinner. |
-| `ForceRefresh` | Fuerza un `spawn_refresh` inmediato tras una acción. |
-| `Tray(TrayAction)` | `Show`, `EngineStart`, `EngineStop`, `Refresh`, `StartProject(String)`, `StopProject(String)`, `Quit`. `EngineStop` muestra la ventana y abre el modal de confirmación; `Quit` marca `allow_close` y cierra. El String fija el proyecto del snapshot del menú, para que un cambio de selección entre abrir el menú y pulsar no arranque/apague otro proyecto. |
+| `--status` | Estado del daemon y del motor. |
+| `--containers` | Lista de contenedores. |
+| `--images` | Lista de imágenes. |
+| `--volumes` | Lista de volúmenes. |
+| `--help` | Uso y flags disponibles. |
 
-## `logic` vs `ui` (eframe 0.37)
+## Persistencia
 
-- `fn logic(&mut self, ctx, frame)` corre antes de cada `ui` y **también con la
-  ventana oculta** (eframe usa `Context::run_logic`, sin pass de egui). Aquí van:
-  `drain()`, timers de refresco/stats, `sync_tray()`, el cierre a bandeja y
-  `ctx.request_repaint_after(500 ms)`.
-- `fn ui(&mut self, ui, frame)` sólo pinta: fondo, modal, header, panel de
-  actividad y cuerpo.
-- Cerrar con bandeja disponible: si `close_requested` y `!allow_close` y
-  `tray_ok`, se envían `ViewportCommand::CancelClose` y `Visible(false)`; la app
-  sigue viva y el icono SNI permanece. Si `tray_ok == false`, el cierre pasa
-  normal.
-- «Salir» (panel Actividad o menú de bandeja): `allow_close = true` +
-  `ViewportCommand::Close`.
-- La ventana oculta no ejecuta `ui`, pero `logic` sigue drenando mensajes y
-  refrescando el estado; la bandeja pide repintado con `ctx.request_repaint()`.
+No hay archivo de ajustes. Las preferencias viven en `localStorage` del WebView:
 
-## Tema claro/oscuro
+- tema.
+- movimiento reducido.
+- transparencia.
+- contraste.
+- shell por defecto de la terminal.
+- tamaño de buffer de la terminal: 10k, 50k o 100k líneas.
 
-- `ThemeMode` (`Light`/`Dark`) + `Palette` con tokens (`bg`, `surface`, `card`,
-  `text`, `muted`, `accent`, semánticos, sombras y gradiente). La paleta sigue
-  teoría del color: familia fría análoga alrededor del teal de marca
-  (acento ~170°, ok ~155°, info ~205°) y familia cálida complementaria
-  (warn canela ~22°, err rosa ~352°); el gradiente de fondo es un duotono de
-  temperatura (menta frío arriba, crema cálida abajo) que alimenta el cristal.
-  Los tests `contraste_wcag_*` vigilan 4.5:1 en ambos temas.
-- `CURRENT_MODE: AtomicU8` y `pal()` evitan pasar la paleta por cada función de
-  dibujo. Es seguro porque sólo lo lee el hilo de UI; los tests usan
-  `palette_for(mode)` directamente.
-- `apply_theme(ctx, mode)` parte de `Visuals::light()`/`dark()`, aplica radios,
-  spacing, tipografía, sombras y colores de widgets.
-- `paint_window_background` pinta un gradiente vertical de dos colores con un
-  `Mesh` de 4 vértices/2 triángulos en `LayerId::background()`; los paneles usan
-  superficies semitransparentes. No hay blur real en egui.
-- El **cristal líquido** (header, panel de actividad y modales) se simula con
-  rellenos translúcidos (`glass`/`glass_modal`), filos especulares
-  (`paint_glass_details`), un reflejo que sigue al puntero (`paint_glass_sheen`)
-  y un barrido de luz de una pasada (`paint_glass_sweep`) al arrancar o cambiar
-  de tema. `GLASS_ENABLED` lo apaga en caliente desde Ajustes; las tarjetas del
-  contenido siguen sólidas (el cristal es solo de la capa funcional).
-- Persistencia: `~/.config/cinnamon-docker/theme` (respeta `XDG_CONFIG_HOME`),
-  una línea `light`/`dark`; errores de I/O caen en claro. El toggle del header
-  aplica y guarda el cambio.
-- El icono de bandeja usa los mismos píxeles de marca (`brand_rgba`) que el
-  header y la ventana, independientes del tema.
-- Ajustes persistentes: `settings.json` (compose efectivo, `refresh_secs`,
-  `stats_secs`, `depth`). Se cargan al arrancar; el modal sólo aplica al guardar.
-  Los números se recortan a 1–60 s y 2–120 s; JSON inválido cae en defaults.
-- `DEPTH_ENABLED: AtomicBool` controla el bisel/sombra de `depth_surface` y
-  `paint_bevel`. Los modales usan `pal().card` opaco para no dejar ver la UI de
-  atrás; el resto de paneles conserva `surface`.
+El backend no guarda preferencias. Si el `localStorage` se borra, la app vuelve a
+los valores por defecto sin perder nada de Docker.
 
-## Bandeja SNI
+## Seguridad
 
-- `CinnamonTray` implementa `ksni::Tray`: `id`, `title`, `icon_name`,
-  `icon_pixmap`, `tool_tip`, `activate` y `menu`.
-- `tray_icon()` genera un icono 128×128 ARGB32 en código (cuadrado redondeado +
-  ballena blanca + tres contenedores oscuros + punto naranja), sin dependencias
-  de imagen.
-- `installed_icon_name()` devuelve `"cinnamon-docker"` sólo si el SVG está
-  instalado en `XDG_DATA_HOME`/`~/.local/share`/`/usr/share`/`XDG_DATA_DIRS`
-  (default `/usr/local/share:/usr/share`, para detectar un `PREFIX=/usr/local`);
-  si no, devuelve vacío y el host usa `icon_pixmap` como fallback.
-- Menú: Abrir panel, Iniciar/Detener motor, Refrescar, Levantar/Apagar proyecto
-  seleccionado, Salir. `sync_tray()` publica sólo cambios de estado.
-- `EngineStop` abre la ventana y el modal de confirmación; nunca detiene el
-  motor sin confirmación.
-
-## Proyecto seleccionado y arranque genérico
-
-`App::selected_project` (vacío = «Sin proyecto») alimenta el ComboBox y los
-botones `Levantar`/`Apagar`. `project_list()` ordena Cinnamon primero, resto
-alfabético y `Sin proyecto` al final; incluye siempre `cinnamon` aunque no haya
-contenedores. «Levantar cinnamon» usa `can_start_project`, que comprueba los 8
-`SERVICES` por nombre (no sólo el número de contenedores).
-
-- Cinnamon: `start_all` → `cinnamon_serial_start` (servicio a servicio,
-  `docker compose up -d`, espera `healthy`, timeout 900 s); `stop_all` usa
-  `docker compose stop`.
-- Otros proyectos: `group_start` hace `docker start` secuencial de los
-  contenedores parados; `group_stop` hace `docker stop` de los que están arriba.
-- Contenedores sueltos («Sin proyecto») usan las mismas acciones genéricas.
-
-## Compose configurable
-
-`DEFAULT_COMPOSE_FILE` es la ruta del autor. `default_compose()` resuelve
-`CINNAMON_DOCKER_COMPOSE` (o el default si falta o está vacía) y
-`COMPOSE_FILE: LazyLock<RwLock<String>>` guarda la ruta efectiva, mutable desde
-**Ajustes** con `set_compose_file`. `compose()` y `usage()` usan esa ruta;
-`--help` muestra la efectiva. No hay fallback silencioso a otra ruta si el
-valor apunta a un archivo inexistente. `compose()` ejecuta
-`docker compose -f <ruta> -p cinnamon …`, de modo que el nombre de proyecto no
-dependa del directorio del archivo.
-
-## Consola por contenedor
-
-`exec_action` corre en un hilo propio y ejecuta
-`docker exec <id|name> sh -lc <comando>`. El comando va como un único argv:
-no hay shell del host ni interpolación de variables locales. Dentro del
-contenedor `sh -lc` permite pipes, redirecciones y variables.
-
-- Sólo se ofrece para contenedores en marcha; el modal se abre desde el botón
-  **Consola** de la tarjeta.
-- `App` guarda el input por contenedor y un historial de 20 entradas
-  (`EXEC_HISTORY`), con salida recortada a las últimas 200 líneas
-  (`EXEC_OUTPUT_LINES`) para no crecer sin límite.
-- `ExecDone` trae `ok` y `code`; el modal pinta el estado y permite limpiar la
-  salida. Enter en el campo ejecuta (patrón `lost_focus && key_pressed(Enter)`);
-  también está el botón **Ejecutar**.
-- No hay TTY: los comandos interactivos no funcionan.
-- `run_merged_timeout` mata el proceso a los 60 s y `read_capped` limita cada
-  stream a 1 MiB; el recorte a 200 líneas se hace después.
-
-## Ajustes en runtime
-
-`Settings` (`compose`, `refresh_secs`, `stats_secs`, `depth`, `glass`) se carga de
-`$XDG_CONFIG_HOME/cinnamon-docker/settings.json` al crear `App`. Al guardar:
-`set_compose_file` actualiza el `RwLock` que usa `compose()`, `set_depth_enabled`
-cambia el flag de dibujo y `save_settings` escribe JSON indentado. Un fallo de
-I/O no rompe la app.
-
-La ruta del compose se resuelve en cascada: campo `compose` no vacío →
-`CINNAMON_DOCKER_COMPOSE` → `DEFAULT_COMPOSE_FILE`. `--help` muestra la efectiva.
+- **Sin shell del host.** Ningún comando se construye concatenando texto y
+  pasándolo a `sh -c` en la máquina anfitriona. Las llamadas a bollard son
+  llamadas de API, no líneas de shell.
+- **Terminal dentro del contenedor.** La terminal abre un `exec` con TTY en el
+  contenedor elegido. Lo que se escribe se ejecuta allí, con los permisos del
+  proceso del contenedor, no en el host.
+- **Confirmaciones.** Las acciones destructivas piden confirmación explícita
+  antes de ejecutarse.
+- **TLS rechazado.** No se acepta una conexión cifrada a medias: si la
+  configuración pide TLS, la app falla en vez de ignorarlo.
 
 ## Invariantes
 
-1. **Con el motor apagado no se toca el daemon.** `spawn_refresh`, `spawn_stats`
-   y la CLI sólo ejecutan `docker ps`/`docker stats` si `engine_active()` es
-   cierto. Una consulta por el socket reactivaría `docker.service`.
-2. **Socket antes que servicio al detener.** `systemctl stop docker.socket docker`:
-   si se para sólo el servicio, la siguiente petición al socket lo relanza.
-3. **Arranque serie + `healthy` en Cinnamon.** Dos `ng serve` a la vez agotan la
-   RAM y mueren con exit 137.
-4. **Detener el motor confirma.** Apaga todos los contenedores de todos los
-   proyectos; el modal `confirm_stop_engine` es obligatorio.
-5. **No se borra nada.** Sólo `start`/`stop`/`restart`/`logs`/`ps`/`stats`/
-   `compose up -d`/`compose stop`. Nunca `rm`, `down -v` ni `volume rm`.
-6. **Cerrar oculta, no mata.** Con bandeja disponible, cerrar la ventana la
-   desmapea y mantiene proceso, SNI y refresco. Sin bandeja, cierra normal.
-7. **El tema no afecta la lógica.** La paleta es sólo presentación; el icono de
-   bandeja conserva el color de marca.
-8. **Consola sin shell del host.** `docker exec` recibe el comando como un solo
-   argumento; la única shell es `sh -lc` dentro del contenedor.
-9. **La consola no borra por sí sola.** La app no ejecuta `rm`/`down -v`; sólo
-   corre el comando que escribe el usuario.
+1. **No bloquear la UI.** Todo lo que habla con el daemon es asíncrono. El
+   frontend nunca espera una respuesta de Docker en el hilo de pintado.
+2. **No polling agresivo.** El estado se refresca por eventos con debounce y por
+   un respaldo de 30 s. No hay bucles de sondeo cortos.
+3. **No acoplamiento a compose.** La app funciona con contenedores sueltos. El
+   compose sólo se usa para las acciones que lo piden; nada asume que el stack
+   existe.
+4. **Cerrar streams al desmontar.** Cada vista que abre una sesión la cancela al
+   salir. Una sesión huérfana ocupa cupo del registro.
+5. **El límite de sesiones es duro.** Al llegar a 64, abrir otra falla con error,
+   no espera.
+6. **Cancelar terminal no es matar.** Se envía Ctrl+C y se deja que el proceso
+   del contenedor decida.
 
-## Merge de stats
+## Límites conocidos
 
-`read_stats` indexa cada muestra dos veces: por `ID` (12 hex) y por `Name`.
-`App::stats_for` busca primero `self.stats.get(&c.id)` y cae a
-`self.stats.get(&c.name)` si el ID no está. `stats_total` suma CPU/RAM de los
-contenedores arriba y toma el mayor `mem_limit`.
-
-## Agrupación y orden
-
-`BTreeMap<String, Vec<Container>>` por `project`: iteración determinista. Las
-claves se ordenan con `project_rank`: Cinnamon primero, resto alfabético y
-`Sin proyecto` al final. Dentro de Cinnamon los contenedores siguen `SERVICES`;
-en el resto, el nombre.
+- **Files fuera de v1.** No hay explorador de archivos del contenedor.
+- **TLS y contextos no soportados.** Sólo `DOCKER_HOST` directo; no se leen
+  contextos de `docker context`.
+- **Registros privados no soportados.** El pull no lleva credenciales propias; un
+  401 pide `docker login` hecho por el usuario.
+- **Motor sólo Linux.** En macOS y Windows se usa Docker Desktop.
+- **Probado sólo en Linux.** La bandeja con menú es la de Linux.
 
 ## Puntos de extensión
 
-- **Otra ruta compose**: `CINNAMON_DOCKER_COMPOSE` (sin recompilar). Para otro
-  stack con orden serie propio, añadir sus servicios a `SERVICES`.
-- **Otro tema/token**: ampliar `Palette` y ambas paletas; no hardcodear colores.
-- **Nueva operación de contenedor**: variante en `ContainerOp`, rama en
-  `container_action` y botón en la tarjeta.
-- **Nuevo dato del daemon**: campo en `Container` + lectura en `read_containers`.
-- **Otra métrica**: campo en `Stats` y parseo en `read_stats`; su refresco va en
-  el hilo de stats.
-- **Nueva acción de bandeja**: variante en `TrayAction`, ítem en `menu()` y rama
-  en `drain`.
-- **Nuevo ajuste**: campo en `Settings`, parseo/guardado y control en el modal.
-- **Historial de consola**: `EXEC_HISTORY`/`EXEC_OUTPUT_LINES` y el mapa
-  `exec_entries`.
+**Nuevo comando.** Añadir la función en `docker/<área>.rs`, registrarla en
+`commands/<área>.rs`, declararla en el `invoke_handler` de `lib.rs` y envolverla
+en `lib/api`.
+
+**Nueva pantalla.** Crear el componente en `lib/screens`, añadir la ruta en
+`lib/router` y, si aparece en el menú, la entrada correspondiente.
+
+**Nuevo stream.** Añadir la función en `docker/streams.rs` con su
+`CancellationToken`, registrarla en `SessionRegistry` y exponer el comando en
+`commands/streams.rs`. En el frontend, abrir el `ipc::Channel` al montar y
+cancelar la sesión al desmontar.
+
+**Nuevo ajuste.** Añadir la clave al store de preferencias, leerla al arrancar,
+escribirla al cambiar y consumirla donde corresponda. Si afecta a una sesión
+abierta, reiniciarla para aplicar el cambio.
