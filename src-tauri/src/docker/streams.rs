@@ -362,6 +362,7 @@ pub async fn run_stats(
                     }
                 }
                 Some(Err(error)) => {
+                    eprintln!("stats {container_id}: {error}");
                     let error = AppError::from(error);
                     let message = match error.detail {
                         Some(detail) => format!("{} ({detail})", error.message),

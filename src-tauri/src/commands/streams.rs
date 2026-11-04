@@ -57,6 +57,8 @@ pub async fn stats_start(
 ) -> Result<String, AppError> {
     // Cliente propio por sesión: si comparten pool, el HTTP serializa los streams de stats.
     let client = DockerClient::connect()?;
+    // El cliente nuevo necesita el handshake que el cliente compartido ya hacía al conectar.
+    client.ping().await?;
     let cancel = CancellationToken::new();
     let registry = state.sessions();
     let session_id = registry
