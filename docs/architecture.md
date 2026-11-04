@@ -181,8 +181,9 @@ El menú no ejecuta lógica propia: emite eventos y el frontend actúa.
 - `tray://error` si la acción falló.
 
 Con bandeja presente, cerrar la ventana la oculta y el proceso sigue vivo. Sin
-bandeja, cerrar termina la app. La instancia es única: el plugin de instancia
-única enfoca la ventana existente en lugar de abrir una segunda.
+bandeja, cerrar termina la app. El plugin `tauri-plugin-single-instance` está
+registrado; en Linux la reutilización de la ventana no está garantizada y una
+segunda ejecución puede abrir otra ventana (limitación conocida).
 
 ## CLI
 

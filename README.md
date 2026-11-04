@@ -1,6 +1,6 @@
 # Docker Cinnamon
 
-App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, logs, terminal y estadísticas en una sola ventana, sin terminal.
+App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, logs, terminal y estadísticas en una sola ventana, sin usar la CLI.
 
 <p align="center"><img src="assets/icon.svg" width="112" alt="Icono de Docker Cinnamon"></p>
 
@@ -11,8 +11,6 @@ App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, log
 |---|---|
 | ![Captura clara](docs/screenshot.png) | ![Captura oscura](docs/screenshot-dark.png) |
 
-Las capturas son de una versión anterior y pueden no coincidir con la versión instalada. Se actualizarán en el próximo release.
-
 ## Funciones
 
 ### Contenedores
@@ -20,11 +18,11 @@ Las capturas son de una versión anterior y pueden no coincidir con la versión 
 - Lista con búsqueda, filtros por estado, orden y agrupación por proyecto compose.
 - Selección múltiple y acciones en lote.
 - Iniciar, detener, reiniciar, pausar, reanudar y eliminar (con opción de borrar volúmenes anónimos).
-- Detalle con tres pestañas:
+- Detalle con cuatro pestañas:
   - Logs con follow, timestamps, búsqueda, coloreado ANSI y buffer configurable.
   - Inspect con el JSON completo.
   - Terminal TTY con resize, detección automática de shell (`bash` o `sh`) y entrada interactiva.
-- Estadísticas de CPU, RAM, red, bloque y PIDs con sparklines.
+  - Estadísticas de CPU, RAM, red, bloque y PIDs con sparklines.
 
 ### Imágenes
 
@@ -48,7 +46,7 @@ Las capturas son de una versión anterior y pueden no coincidir con la versión 
 - Temas sistema, claro y oscuro.
 - Respeto de movimiento reducido, transparencia y contraste.
 - Bandeja del sistema, con menú en Linux.
-- Instancia única: una segunda ejecución reutiliza la ventana abierta.
+- Cerrar la ventana la oculta en la bandeja; el proceso se termina desde la bandeja o Ajustes.
 - CLI para consultar estado, contenedores, imágenes y volúmenes.
 - Ajustes de shell por defecto y tamaño del buffer de logs.
 
@@ -140,7 +138,7 @@ Límites conocidos:
 - La pestaña Files queda fuera de la v1.
 - Iniciar y detener el motor solo funciona en Linux. En macOS y Windows la app abre Docker Desktop.
 - Solo hay pruebas de uso en Linux.
-- El consumo de RAM es mayor que en la versión anterior basada en egui por el uso de WebView. Las cifras se miden en el informe de cada release.
+- El consumo de RAM es mayor que en la versión anterior basada en egui por el uso de WebView. Consulta la tabla de rendimiento más abajo.
 - En Linux la bandeja muestra menú, pero el clic izquierdo no abre la ventana por una limitación de `tray-icon`.
 
 Seguridad:
@@ -150,6 +148,17 @@ Seguridad:
 - La terminal corre dentro del contenedor.
 - Las acciones destructivas piden confirmación.
 - El socket de Docker da acceso root efectivo: protege los permisos del grupo `docker`.
+
+## Rendimiento
+
+Medido en este equipo (Linux, 7 contenedores) al arrancar:
+
+| Versión | Binario | Instalable | RSS en reposo |
+|---|---|---|---|
+| 0.3.0, egui | 14,8 MiB | 4,95 MiB (tar.gz) | 89 MiB |
+| 0.4.0, Tauri | 20,7 MiB | 5,75 MiB (deb) | 172 MiB |
+
+El AppImage pesa 111,5 MiB porque incluye las librerías WebKit; el deb usa WebKitGTK del sistema. La RAM es la mediana de 3 arranques medidos a los 8 s. Es el coste de WebView frente a egui.
 
 ## Arquitectura
 
