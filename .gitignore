@@ -1,5 +1,10 @@
 /target
 /dist
+node_modules/
+web/dist/
+src-tauri/target/
+src-tauri/gen/
+.vite/
 *.log
 .DS_Store
 *.swp

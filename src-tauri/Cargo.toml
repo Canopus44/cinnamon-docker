@@ -1,0 +1,26 @@
+[package]
+name = "cinnamon-docker"
+version = "0.4.0"
+description = "Panel de escritorio para el motor Docker y el stack compose de Cinnamon"
+authors = ["Santiago Molina"]
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Canopus44/cinnamon-docker"
+
+[lib]
+name = "cinnamon_docker_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = "2.7.4"
+
+[dependencies]
+tauri = "2.12.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+bollard = "0.21.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process"] }
+thiserror = "2"
+futures-util = "0.3"
+tokio-util = { version = "0.7", features = ["rt"] }
+shell-words = "1"
