@@ -1,19 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Docker Cinnamon (simbólico)">
   <defs>
     <mask id="cut">
-      <rect width="512" height="512" fill="#000"/>
       <g fill="#fff">
-        <path d="M369 323 L461 215 L445 323 L471 420 L369 369 Z"/>
-        <ellipse cx="235" cy="338" rx="154" ry="77"/>
-        <ellipse cx="179" cy="322" rx="67" ry="56"/>
-        <path d="M195 399 L246 471 L282 410 Z"/>
+        <rect x="168" y="120" width="176" height="30" rx="15"/>
+        <rect x="168" y="166" width="176" height="30" rx="15"/>
+        <rect x="168" y="210" width="176" height="30" rx="15"/>
+        <path d="M366 340 L456 238 L440 340 L466 432 L366 386 Z"/>
+        <ellipse cx="236" cy="352" rx="148" ry="72"/>
+        <ellipse cx="176" cy="338" rx="64" ry="52"/>
+        <path d="M198 414 L248 482 L282 422 Z"/>
       </g>
-      <g fill="#000">
-        <rect x="159" y="189" width="195" height="28" rx="14"/>
-        <rect x="159" y="230" width="195" height="28" rx="14"/>
-        <rect x="159" y="271" width="195" height="28" rx="14"/>
-        <circle cx="138" cy="317" r="11"/>
-      </g>
+      <circle cx="136" cy="330" r="14" fill="#000"/>
     </mask>
   </defs>
   <rect width="512" height="512" fill="currentColor" mask="url(#cut)"/>
