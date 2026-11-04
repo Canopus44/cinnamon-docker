@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Play, RotateCw, Square } from "lucide-svelte";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import type { ContainerAction } from "../../api/client";
   import type { ContainerDto } from "../../api/types";
   import Badge from "../../components/Badge.svelte";
@@ -57,11 +57,25 @@
   const canStop = $derived(active);
   const canRestart = $derived(container.state === "running" || container.state === "paused");
 
+  let statsId: string | null = null;
+
   $effect(() => {
-    if (!active) return;
     const id = container.id;
+    if (!active) {
+      if (statsId !== null) {
+        void stats.stop(statsId);
+        statsId = null;
+      }
+      return;
+    }
+    if (statsId === id) return;
+    if (statsId !== null) void stats.stop(statsId);
+    statsId = id;
     stats.start(id);
-    return () => void stats.stop(id);
+  });
+
+  onDestroy(() => {
+    if (statsId !== null) void stats.stop(statsId);
   });
 
   function isActionTarget(target: EventTarget | null): boolean {
