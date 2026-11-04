@@ -6,6 +6,6 @@ Comment=Panel de escritorio para Docker, compose y todos los contenedores
 Exec=cinnamon-docker
 Icon=cinnamon-docker
 Terminal=false
-Categories=Development;System;
+Categories=Development;
 Keywords=docker;containers;compose;podman;
 StartupWMClass=cinnamon-docker

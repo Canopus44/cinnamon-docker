@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Instalador de usuario: copia binario, iconos y .desktop bajo $PREFIX.
+# Requiere WebKitGTK 4.1 en el sistema (libwebkit2gtk-4.1-0), dependencia de Tauri.
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 prefix="${PREFIX:-$HOME/.local}"
-if [[ -x "$root/target/release/cinnamon-docker" ]]; then
-    bin="$root/target/release/cinnamon-docker"
+if [[ -x "$root/src-tauri/target/release/cinnamon-docker" ]]; then
+    bin="$root/src-tauri/target/release/cinnamon-docker"
 elif [[ -x "$root/cinnamon-docker" ]]; then
     bin="$root/cinnamon-docker"
 else
-    echo "Compila primero: cargo build --release -j 2" >&2
+    echo "Compila primero: npm run tauri build (o cargo build --release --manifest-path src-tauri/Cargo.toml)" >&2
     exit 1
 fi
 
@@ -41,3 +42,4 @@ echo "  $icons/cinnamon-docker-symbolic.svg"
 echo "  $apps/cinnamon-docker.desktop"
 echo
 echo "Recuerda que $prefix/bin debe estar en PATH."
+echo "El binario Tauri necesita WebKitGTK 4.1 (libwebkit2gtk-4.1-0) instalado en el sistema."

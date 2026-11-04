@@ -3,20 +3,22 @@
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n1)"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/src-tauri/Cargo.toml" | head -n1)"
 name="cinnamon-docker-$version-x86_64-linux"
 dist="$root/dist"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 cd "$root"
-cargo build --release --locked -j 2
+npm run build
+cargo build --release --locked -j 2 --manifest-path src-tauri/Cargo.toml
 
 pkg="$stage/$name"
 mkdir -p "$pkg/packaging"
-install -Dm755 target/release/cinnamon-docker "$pkg/cinnamon-docker"
-cp -a assets "$pkg/assets"
-cp -a packaging/cinnamon-docker.desktop "$pkg/packaging/cinnamon-docker.desktop"
+install -Dm755 src-tauri/target/release/cinnamon-docker "$pkg/cinnamon-docker"
+install -Dm644 assets/icon.svg "$pkg/assets/icon.svg"
+install -Dm644 assets/icon-symbolic.svg "$pkg/assets/icon-symbolic.svg"
+install -Dm644 packaging/cinnamon-docker.desktop "$pkg/packaging/cinnamon-docker.desktop"
 install -Dm755 install.sh "$pkg/install.sh"
 cp -a README.md LICENSE "$pkg/"
 
