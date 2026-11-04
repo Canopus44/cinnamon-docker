@@ -64,10 +64,10 @@ export function formatPorts(ports: PortDto[]): string {
     parts.push(port.publicPort === null ? target : `${port.publicPort}→${target}`);
   }
 
-  return parts.length > 0 ? parts.join(", ") : "—";
+  return parts.length > 0 ? parts.join(", ") : "-";
 }
 
 export function formatUptime(status: string): string {
   const value = status.trim();
-  return value.length > 0 ? value : "—";
+  return value.length > 0 ? value : "-";
 }

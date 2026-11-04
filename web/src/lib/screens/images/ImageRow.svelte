@@ -134,7 +134,7 @@
     {#if image.containers > 0}
       <Badge variant="info">{image.containers}</Badge>
     {:else}
-      <span class="row__muted">—</span>
+      <span class="row__muted">-</span>
     {/if}
   </span>
 

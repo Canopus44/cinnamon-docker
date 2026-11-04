@@ -60,21 +60,21 @@
     return resources.containers.find((item) => item.name === container)?.id ?? null;
   }
 
-  const driver = $derived(dto?.driver ?? textField(inspect, "Driver") ?? "—");
-  const scope = $derived(dto?.scope ?? textField(inspect, "Scope") ?? "—");
+  const driver = $derived(dto?.driver ?? textField(inspect, "Driver") ?? "-");
+  const scope = $derived(dto?.scope ?? textField(inspect, "Scope") ?? "-");
   const mountpoint = $derived(dto?.mountpoint ?? textField(inspect, "Mountpoint") ?? "");
   const created = $derived.by(() => {
     const value = dto?.createdAt ?? textField(inspect, "CreatedAt");
-    return value ? formatDateTime(value) : "—";
+    return value ? formatDateTime(value) : "-";
   });
   const sizeLabel = $derived.by(() =>
-    dto && dto.size !== null ? formatBytes(dto.size) : "—",
+    dto && dto.size !== null ? formatBytes(dto.size) : "-",
   );
   const sizeTitle = $derived(
     dto && dto.size !== null ? sizeLabel : "Docker no informa el tamaño",
   );
   const refCountLabel = $derived.by(() =>
-    dto && dto.refCount !== null ? String(dto.refCount) : "—",
+    dto && dto.refCount !== null ? String(dto.refCount) : "-",
   );
   const labels = $derived.by<[string, string][]>(() => {
     if (inspect) return inspectLabels(inspect);
@@ -231,7 +231,7 @@
           <div class="facts__wide">
             <dt>Punto de montaje</dt>
             <dd class="facts__mount">
-              <span class="mono">{mountpoint || "—"}</span>
+              <span class="mono">{mountpoint || "Sin datos"}</span>
               {#if mountpoint}
                 <IconButton
                   label="Copiar punto de montaje"
@@ -323,7 +323,7 @@
                     {#each labels as [key, value] (key)}
                       <tr>
                         <td class="mono">{key}</td>
-                        <td class="mono">{value || "—"}</td>
+                        <td class="mono">{value || "-"}</td>
                       </tr>
                     {/each}
                   </tbody>

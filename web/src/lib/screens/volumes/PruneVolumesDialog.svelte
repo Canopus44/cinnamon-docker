@@ -68,7 +68,7 @@
         <div>
           <dt>Espacio estimado</dt>
           <dd class="num">
-            {knownSize > 0 ? formatBytes(knownSize) : "—"}
+            {knownSize > 0 ? formatBytes(knownSize) : "-"}
             {#if hasUnknownSize}
               <span class="prune__hint">(Docker no informa el tamaño de todos)</span>
             {/if}
