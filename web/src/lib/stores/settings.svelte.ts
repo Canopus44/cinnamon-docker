@@ -115,10 +115,6 @@ function watchMedia(): void {
   }
 }
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (callback: () => void) => unknown;
-};
-
 function withThemeTransition(change: () => void): void {
   if (typeof document === "undefined") {
     change();
@@ -130,12 +126,7 @@ function withThemeTransition(change: () => void): void {
     return;
   }
 
-  const doc = document as ViewTransitionDocument;
-  if (typeof doc.startViewTransition === "function") {
-    doc.startViewTransition(change);
-    return;
-  }
-
+  // WebKitGTK 2.54 aborta con View Transitions al cambiar tema; se usa la transición CSS.
   const root = document.documentElement;
   root.classList.add("theme-transition");
   change();
