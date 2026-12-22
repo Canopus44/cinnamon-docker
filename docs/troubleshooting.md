@@ -145,6 +145,27 @@ Prueba desde el CLI para separar un fallo de la app de un fallo del contenedor:
 docker logs --tail 100 <contenedor>
 ```
 
+## La exportación de logs falla
+
+La exportación escribe el archivo en la carpeta de Descargas del usuario. Si la
+app muestra "No se pudo localizar la carpeta de Descargas", revisa que tu
+escritorio tenga una carpeta de Descargas configurada:
+
+```bash
+xdg-user-dir DOWNLOAD
+```
+
+La exportación no guarda el historial completo: incluye hasta el buffer
+configurado en Ajustes (10k, 50k o 100k líneas, con tope de 100 000). Si el
+contenedor no escribió nada en stdout ni stderr, el archivo puede quedar vacío.
+
+## No se puede eliminar una red
+
+Docker no permite eliminar una red que tiene contenedores conectados. La app
+muestra el conflicto y pide desconectarlos antes. Abre el detalle de la red,
+desconecta los contenedores (marca Forzar si siguen en ejecución) y vuelve a
+intentar la eliminación.
+
 ## La terminal no abre o se cierra al escribir
 
 La terminal abre un `exec` con TTY dentro del contenedor. Fallos habituales:

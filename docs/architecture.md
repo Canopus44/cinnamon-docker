@@ -1,6 +1,6 @@
 # Cómo funciona
 
-Documento técnico de `cinnamon-docker` 0.4.0. La app es Tauri 2.12.5: el backend
+Documento técnico de `cinnamon-docker` 0.5.0. La app es Tauri 2.12.5: el backend
 es Rust y el frontend es Svelte 5 sobre Vite 8 con TypeScript. El backend habla
 con el daemon por `bollard` 0.21.1; el frontend nunca toca Docker directamente,
 sólo llama comandos por `invoke` y escucha eventos.
@@ -22,15 +22,18 @@ Backend en `src-tauri/src`:
 | `docker/containers.rs` | Listar, arrancar, parar, reiniciar, inspeccionar contenedores. |
 | `docker/images.rs` | Listar imágenes, pull, borrado. |
 | `docker/volumes.rs` | Listar y borrar volúmenes. |
-| `docker/streams.rs` | Eventos, logs, stats y terminal. |
-| `docker/system.rs` | Info del daemon y versión. |
+| `docker/networks.rs` | Listar, inspeccionar, crear, borrar, prune y conectar o desconectar redes. |
+| `docker/streams.rs` | Eventos (contenedor, imagen, volumen y red), logs, stats, terminal y recogida de logs para exportar. |
+| `docker/system.rs` | Info del daemon, versión, estado, uso de disco (`/system/df`) y limpieza global. |
 | `docker/engine.rs` | Arranque y parada del motor por `systemctl`. |
 | `commands/daemon.rs` | Comandos de conexión, estado y motor. |
 | `commands/engine.rs` | Comandos de motor expuestos a la UI. |
 | `commands/containers.rs` | Comandos de contenedores. |
 | `commands/images.rs` | Comandos de imágenes. |
 | `commands/volumes.rs` | Comandos de volúmenes. |
-| `commands/streams.rs` | Comandos de logs, stats, terminal, eventos y pull. |
+| `commands/networks.rs` | Comandos de redes. |
+| `commands/system.rs` | Comandos de uso de disco y limpieza global. |
+| `commands/streams.rs` | Comandos de logs, stats, terminal, eventos, pull y exportación de logs. |
 
 Frontend en `web/src`:
 
@@ -126,10 +129,10 @@ inicia Docker Desktop": la app no gestiona el motor fuera de Linux.
 
 ## Streams
 
-`docker/streams.rs` cubre cuatro flujos.
+`docker/streams.rs` cubre estos flujos.
 
-**Eventos.** Suscripción global a `/events` con filtros de tipo container, image
-y volume. El bucle reconecta con backoff `[1, 2, 5, 10, 30]` segundos. El
+**Eventos.** Suscripción global a `/events` con filtros de tipo container, image,
+volume y network. El bucle reconecta con backoff `[1, 2, 5, 10, 30]` segundos. El
 contador se reinicia si la conexión duró 10 s o más, o si llegó al menos un
 evento. Emite al frontend:
 
@@ -140,6 +143,12 @@ evento. Emite al frontend:
 
 **Logs.** Sigue la salida de un contenedor con las opciones `follow`,
 `timestamps` y `tail` que pida la UI. Cada sesión tiene su token de cancelación.
+
+**Exportación de logs.** `export_container_logs` recoge los logs en modo no-follow
+con `collect_logs`, con `tail` por defecto 10 000 y tope duro de 100 000 líneas.
+El archivo se escribe en la carpeta de Descargas del sistema (`download_dir` de
+Tauri) con nombre saneado y `create_new` para no sobrescribir; el frontend no
+elige la ruta. Tampoco se llama a ningún shell del host.
 
 **Stats.** Métricas por contenedor visible. Cada sesión abre su propio cliente,
 de modo que una sesión lenta no arrastra a las demás. Hay throttle de 1 s entre
@@ -153,21 +162,36 @@ la sesión; la salida se emite al frontend como datos crudos para xterm.js.
 ## Frontend
 
 - **Stores**: estado con runes de Svelte 5. Cada dominio (contenedores, imágenes,
-  volúmenes, daemon) tiene su store; las pantallas leen y escriben ahí, no en
-  variables locales.
+  volúmenes, redes, daemon) tiene su store; las pantallas leen y escriben ahí, no
+  en variables locales.
 - **Canales**: los streams llegan por `ipc::Channel` de Tauri. El store se
   suscribe al abrir la vista y se da de baja al cerrarla.
 - **Debounce**: los eventos del daemon se agrupan con 120 ms de retardo antes de
   recargar, para que un `compose up` no dispare una recarga por contenedor.
-- **Polling de respaldo**: cada 30 s se refresca el estado por si se perdió un
-  evento; si el daemon está caído, cada 10 s.
+- **Polling de respaldo**: auto-refresco configurable en Ajustes entre 30 s (por
+  defecto), 1, 2 y 5 minutos, para recuperar eventos perdidos. No se refresca si
+  la ventana no está visible; si el daemon está caído, se reintenta cada 10 s.
 - **Router**: por hash. Rutas `#/containers`, `#/images`, `#/volumes`,
-  `#/settings`, `#/about`. Detalle en `#/containers/<id>/<tab>`,
-  `#/images/<id>` y `#/volumes/<name>`.
+  `#/networks`, `#/settings`, `#/about`. Detalle en `#/containers/<id>/<tab>`,
+  `#/images/<id>`, `#/volumes/<name>` y `#/networks/<name>`.
 - **Tokens**: `lib/styles` define color, espaciado, radios y tipografía. Los
   componentes usan variables, no valores sueltos.
 - **Atajos**: `Ctrl+K` abre la búsqueda, `Ctrl+R` refresca, `?` abre la ayuda,
-  `1`/`2`/`3` cambian de sección y `Escape` cierra el diálogo o el panel abierto.
+  `1`/`2`/`3`/`4` cambian de sección y `Escape` cierra el diálogo o el panel
+  abierto.
+
+## Almacenamiento y limpieza
+
+La sección **Almacenamiento** de Ajustes llama a `system_df`, que consulta
+`GET /system/df` en bollard y devuelve el total, lo reclamable y el número de
+elementos de imágenes, contenedores, volúmenes y caché de build. Se carga al
+entrar en Ajustes o al pulsar Refrescar, sin polling automático.
+
+El diálogo de limpieza llama a `system_prune` solo con las categorías marcadas:
+contenedores detenidos, redes sin usar y caché de build. Imágenes y volúmenes
+conservan sus propios flujos de prune en sus secciones. Si todas las categorías
+pedidas fallan, el comando devuelve el error; si solo falla alguna, devuelve el
+resultado parcial con avisos.
 
 ## Bandeja
 
@@ -207,6 +231,8 @@ No hay archivo de ajustes. Las preferencias viven en `localStorage` del WebView:
 - contraste.
 - shell por defecto de la terminal.
 - tamaño de buffer de la terminal: 10k, 50k o 100k líneas.
+- auto-refresco (`cinnamon-docker.refreshInterval`): 30 s por defecto; 30 s,
+  1, 2 o 5 min.
 
 El backend no guarda preferencias. Si el `localStorage` se borra, la app vuelve a
 los valores por defecto sin perder nada de Docker.
@@ -229,7 +255,8 @@ los valores por defecto sin perder nada de Docker.
 1. **No bloquear la UI.** Todo lo que habla con el daemon es asíncrono. El
    frontend nunca espera una respuesta de Docker en el hilo de pintado.
 2. **No polling agresivo.** El estado se refresca por eventos con debounce y por
-   un respaldo de 30 s. No hay bucles de sondeo cortos.
+   un respaldo configurable (30 s por defecto, hasta 5 min). No hay bucles de
+   sondeo cortos.
 3. **No acoplamiento a compose.** La app funciona con contenedores sueltos. El
    compose sólo se usa para las acciones que lo piden; nada asume que el stack
    existe.

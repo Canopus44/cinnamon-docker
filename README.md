@@ -1,6 +1,6 @@
 # Docker Cinnamon
 
-App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, logs, terminal y estadísticas en una sola ventana, sin usar la CLI.
+App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, redes, logs, terminal y estadísticas en una sola ventana, sin usar la CLI.
 
 <p align="center"><img src="assets/icon.svg" width="112" alt="Icono de Docker Cinnamon"></p>
 
@@ -18,8 +18,9 @@ App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, log
 - Lista con búsqueda, filtros por estado, orden y agrupación por proyecto compose.
 - Selección múltiple y acciones en lote.
 - Iniciar, detener, reiniciar, pausar, reanudar y eliminar (con opción de borrar volúmenes anónimos).
-- Detalle con cuatro pestañas:
-  - Logs con follow, timestamps, búsqueda, coloreado ANSI y buffer configurable.
+- Detalle con cinco pestañas:
+  - Resumen con política de reinicio, healthcheck, puertos publicados, montajes y redes con IP y gateway, con enlace a cada red.
+  - Logs con follow, timestamps, búsqueda, coloreado ANSI y buffer configurable. Permite copiar la selección, copiar todo el buffer y exportar los logs a un archivo `.log` en Descargas hasta las líneas del buffer configurado (máximo 100 000).
   - Inspect con el JSON completo.
   - Terminal TTY con resize, detección automática de shell (`bash` o `sh`) y entrada interactiva.
   - Estadísticas de CPU, RAM, red, bloque y PIDs con sparklines.
@@ -39,15 +40,27 @@ App de escritorio para el motor Docker: contenedores, imágenes, volúmenes, log
 - Eliminar con aviso cuando el volumen está en uso.
 - Prune.
 
+### Redes
+
+- Lista con búsqueda por nombre, driver, subred y etiquetas.
+- Detalle con metadatos, subredes, contenedores conectados y etiquetas.
+- Crear redes con driver (`bridge` u `overlay`), opciones `internal` y `attachable` y etiquetas.
+- Conectar y desconectar contenedores, con opción de forzar la desconexión.
+- Eliminar con confirmación y limpiar redes sin usar.
+
 ### General
 
 - Eventos del daemon Docker en tiempo real.
 - Estado del daemon con reintento manual.
 - Temas sistema, claro y oscuro.
 - Respeto de movimiento reducido, transparencia y contraste.
+- Icono simplificado, legible a 16 y 32 px, con variante simbólica.
 - Bandeja del sistema, con menú en Linux.
 - Cerrar la ventana la oculta en la bandeja; el proceso se termina desde la bandeja o Ajustes.
 - CLI para consultar estado, contenedores, imágenes y volúmenes.
+- Auto-refresco configurable en Ajustes: 30 s por defecto, 1, 2 o 5 minutos.
+- Almacenamiento en Ajustes con uso de disco por categoría (total, reclamable y elementos).
+- Limpieza global de contenedores detenidos, redes sin usar y caché de build; las imágenes y los volúmenes se limpian desde sus propias secciones.
 - Ajustes de shell por defecto y tamaño del buffer de logs.
 
 ## Requisitos
@@ -121,7 +134,7 @@ El binario acepta estos comandos. Salen con código 0 si la consulta funciona.
 
 ## Configuración
 
-Las preferencias se guardan en `localStorage`: tema, movimiento reducido, transparencia, contraste, shell por defecto y buffer de logs (10k, 50k o 100k líneas).
+Las preferencias se guardan en `localStorage`: tema, movimiento reducido, transparencia, contraste, shell por defecto (`cinnamon-docker.shell`), buffer de logs (`cinnamon-docker.logBuffer`: 10k, 50k o 100k líneas) y auto-refresco (`cinnamon-docker.refreshInterval`: 30 s, 1, 2 o 5 min; 30 s por defecto).
 
 `DOCKER_HOST` define el endpoint del daemon y acepta `unix://`, `tcp://` y `npipe://`.
 
@@ -136,7 +149,7 @@ No se soportan TLS ni contextos Docker: si se configuran, la app los rechaza con
 Límites conocidos:
 
 - La pestaña Files queda fuera de la v1.
-- Iniciar y detener el motor solo funciona en Linux. En macOS y Windows la app abre Docker Desktop.
+- Iniciar y detener el motor solo funciona en Linux. En macOS y Windows la app pide iniciar Docker Desktop y no gestiona el motor.
 - Solo hay pruebas de uso en Linux.
 - El consumo de RAM es mayor que en la versión anterior basada en egui por el uso de WebView. Consulta la tabla de rendimiento más abajo.
 - En Linux la bandeja muestra menú, pero el clic izquierdo no abre la ventana por una limitación de `tray-icon`.

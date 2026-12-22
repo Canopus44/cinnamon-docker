@@ -1,6 +1,6 @@
 # Instalación
 
-Guía de instalación de `cinnamon-docker` 0.4.0 en Linux. Para el resumen corto,
+Guía de instalación de `cinnamon-docker` 0.5.0 en Linux. Para el resumen corto,
 ver [README.md](../README.md).
 
 ## 1. Dependencias
@@ -134,8 +134,11 @@ oculta y el proceso sigue vivo.
 
 Borra el binario y los archivos que haya dejado `install.sh` bajo el `PREFIX` que
 usaste, y elimina las preferencias del WebView. La app no guarda ajustes en
-disco: tema, movimiento, transparencia, contraste, shell y buffer viven en
-`localStorage`, así que desaparecen al borrar los datos del WebView.
+disco: tema, movimiento, transparencia, contraste, shell
+(`cinnamon-docker.shell`), buffer (`cinnamon-docker.logBuffer`: 10k, 50k o 100k líneas)
+y auto-refresco (`cinnamon-docker.refreshInterval`: 30 s, 1, 2 o 5 min; 30 s por
+defecto) viven en `localStorage`, así que desaparecen al borrar los datos del
+WebView.
 
 Desinstalar no toca Docker, contenedores, imágenes ni volúmenes. La app no los
 crea y el script tampoco los borra.
