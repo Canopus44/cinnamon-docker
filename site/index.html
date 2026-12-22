@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docker Cinnamon | Panel de escritorio para Docker en Linux</title>
+  <meta name="description" content="Docker Cinnamon es una app de escritorio para gestionar contenedores, imágenes, volúmenes, redes, logs, terminal y estadísticas de Docker sin usar la CLI.">
+  <meta name="theme-color" content="#0E1116">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      var theme = null;
+      try {
+        theme = localStorage.getItem("cinnamon-docker.landing-theme");
+      } catch (error) {
+        theme = null;
+      }
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#inicio">
+        <img src="./assets/icon.svg" alt="" width="36" height="36">
+        <span>Docker Cinnamon</span>
+      </a>
+      <nav class="site-nav" aria-label="Principal">
+        <a href="#funciones">Funciones</a>
+        <a href="#instalacion">Instalación</a>
+        <a href="#cli">CLI</a>
+        <a href="#seguridad">Seguridad</a>
+        <a href="https://github.com/Canopus44/cinnamon-docker" rel="noreferrer">Repositorio</a>
+      </nav>
+      <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Tema oscuro. Cambiar a tema claro">
+        <svg class="theme-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+          <path d="M12 3v2M12 19v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M3 12h2M19 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        </svg>
+        <span id="theme-label">Tema oscuro</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="hero" id="inicio" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">App de escritorio para Docker en Linux</p>
+          <h1 id="hero-title">Docker Cinnamon</h1>
+          <p class="lead">Contenedores, imágenes, volúmenes, redes, logs, terminal y estadísticas en una sola ventana, sin usar la CLI.</p>
+          <div class="actions">
+            <a class="button button-primary" href="https://github.com/Canopus44/cinnamon-docker/releases/latest" rel="noreferrer">Descargar última versión</a>
+            <a class="button button-secondary" href="https://github.com/Canopus44/cinnamon-docker" rel="noreferrer">Abrir repositorio</a>
+          </div>
+          <p class="hero-note">Licencia MIT. Motor Docker en Linux; Rust y Tauri para el backend, Svelte para la interfaz.</p>
+        </div>
+        <figure class="hero-shot">
+          <img class="shot-dark" src="./assets/screenshot-dark.png" alt="Ventana de Docker Cinnamon en tema oscuro con la barra lateral de secciones y la lista de contenedores del daemon." width="1280" height="820">
+          <img class="shot-light" src="./assets/screenshot.png" alt="Ventana de Docker Cinnamon en tema claro con la barra lateral de secciones y la lista de contenedores del daemon." width="1280" height="820">
+          <figcaption>Captura real de la app en tema oscuro y tema claro.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="funciones" aria-labelledby="funciones-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="funciones-title">Funciones</h2>
+          <p>El backend Rust habla con el socket de Docker mediante bollard. La interfaz Svelte muestra el estado del daemon y refresca los recursos con los eventos en tiempo real.</p>
+        </div>
+
+        <div class="feature-lead">
+          <article class="feature-main">
+            <h3>Contenedores</h3>
+            <p>Lista con búsqueda, filtros por estado, orden y agrupación por proyecto compose. Selección múltiple y acciones en lote: iniciar, detener, reiniciar, pausar, reanudar y eliminar, con opción de borrar volúmenes anónimos.</p>
+            <p>El detalle de cada contenedor incluye:</p>
+            <ul>
+              <li><strong>Resumen:</strong> política de reinicio, healthcheck, puertos publicados, montajes y redes con su IP y gateway.</li>
+              <li><strong>Logs:</strong> follow, timestamps, búsqueda, coloreado ANSI y buffer configurable de 10k, 50k o 100k líneas.</li>
+              <li><strong>Inspect:</strong> el JSON completo del contenedor.</li>
+              <li><strong>Terminal:</strong> TTY interactiva con resize y detección automática de shell, bash o sh.</li>
+              <li><strong>Estadísticas:</strong> CPU, RAM, red, bloque y PIDs con sparklines.</li>
+            </ul>
+          </article>
+
+          <aside class="feature-release" aria-labelledby="release-title">
+            <p class="eyebrow">Novedades en 0.5.0</p>
+            <h3 id="release-title">Qué se añade en esta versión</h3>
+            <ul>
+              <li><strong>Redes:</strong> listar, inspeccionar, crear, eliminar y limpiar redes sin usar, además de conectar y desconectar contenedores.</li>
+              <li><strong>Logs:</strong> copiar todo el buffer visible y exportar los logs a un archivo <code>.log</code> en Descargas.</li>
+              <li><strong>Resumen de contenedor:</strong> restart policy, healthcheck, puertos, montajes y redes en una pestaña legible.</li>
+              <li><strong>Uso de disco y limpieza acotada:</strong> total y reclamable de imágenes, contenedores, volúmenes y caché de build; la limpieza global solo toca contenedores detenidos, redes sin usar y caché de build.</li>
+              <li><strong>Auto-refresco configurable:</strong> 30 s, 1 min, 2 min o 5 min en Ajustes, con 30 s por defecto.</li>
+              <li><strong>Icono nuevo:</strong> silueta simplificada, legible a 16 y 32 px, con versión simbólica.</li>
+            </ul>
+          </aside>
+        </div>
+
+        <div class="feature-columns">
+          <article>
+            <h3>Imágenes</h3>
+            <p>Lista de imágenes locales con búsqueda, filtros y acciones en lote. Pull con progreso real por capa, ejecutar un contenedor desde una imagen, inspect, historial, eliminar y prune.</p>
+          </article>
+          <article>
+            <h3>Volúmenes</h3>
+            <p>Lista y creación de volúmenes, detalle con metadatos, eliminación con aviso cuando el volumen está en uso y prune.</p>
+          </article>
+          <article>
+            <h3>Redes</h3>
+            <p>Lista con driver, ámbito y subred, detalle con contenedores conectados y etiquetas, creación con driver y opciones, conexión y desconexión de contenedores, eliminación con confirmación y prune de redes sin usar.</p>
+          </article>
+        </div>
+
+        <div class="feature-bottom">
+          <article>
+            <h3>General y ajustes</h3>
+            <p>Eventos del daemon en tiempo real, estado del daemon con reintento manual, inicio y parada del motor en Linux, temas sistema, claro y oscuro, respeto de movimiento reducido, transparencia y contraste, y bandeja del sistema con menú en Linux.</p>
+            <p>Ajustes de shell por defecto, tamaño del buffer de logs y frecuencia de auto-refresco. El proceso se termina desde la bandeja o desde Ajustes.</p>
+          </article>
+          <article>
+            <h3>CLI y empaquetado</h3>
+            <p>El binario incluye un modo consola para consultar estado, contenedores, imágenes y volúmenes. El empaquetado genera paquetes <code>.deb</code> y AppImage, y el script de empaquetado produce un <code>.tar.gz</code> con su <code>.sha256</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-band" id="instalacion" aria-labelledby="instalacion-title">
+      <div class="wrap install-grid">
+        <div class="install-reqs">
+          <h2 id="instalacion-title">Instalación</h2>
+          <p>La app usa el daemon de Docker local. Para ejecutar los paquetes no hace falta compilar.</p>
+          <h3>Requisitos</h3>
+          <ul>
+            <li>Docker Engine o Docker Desktop en ejecución.</li>
+            <li>Linux con WebKitGTK 4.1, GTK3, <code>libayatana-appindicator3</code> y sesión X11 o Wayland.</li>
+            <li>Acceso al socket de Docker: pertenecer al grupo <code>docker</code> o tener permisos equivalentes.</li>
+            <li>Para compilar desde el código: Rust stable, Node 24 y npm.</li>
+          </ul>
+          <p>Dependencias por distribución y pasos completos.</p>
+          <a class="inline-link" href="https://github.com/Canopus44/cinnamon-docker/blob/main/docs/install.md" rel="noreferrer">Guía de instalación</a>
+        </div>
+
+        <div class="install-options">
+          <article class="install-option">
+            <h3>Paquete .deb</h3>
+            <p>Para Debian, Ubuntu y derivadas. Instala el binario y la integración de escritorio.</p>
+            <pre><code>sudo dpkg -i Docker.Cinnamon_*_amd64.deb</code></pre>
+          </article>
+          <article class="install-option">
+            <h3>AppImage</h3>
+            <p>Ejecutable portable. Marca el archivo como ejecutable y ábrelo.</p>
+            <pre><code>chmod +x Docker.Cinnamon_*_amd64.AppImage
+./Docker.Cinnamon_*_amd64.AppImage</code></pre>
+          </article>
+          <article class="install-option">
+            <h3>Instalador de usuario</h3>
+            <p>Clona el repositorio, compila con <code>npm run tauri build</code> y ejecuta el script. Copia binario, iconos y archivo <code>.desktop</code> bajo <code>PREFIX</code>, por defecto <code>~/.local</code>.</p>
+            <pre><code>./install.sh</code></pre>
+          </article>
+          <p class="install-note">Los nombres exactos de los archivos están en la última release.</p>
+          <a class="inline-link" href="https://github.com/Canopus44/cinnamon-docker/releases/latest" rel="noreferrer">Abrir última release</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cli" aria-labelledby="cli-title">
+      <div class="wrap cli-grid">
+        <div class="cli-copy">
+          <h2 id="cli-title">CLI</h2>
+          <p>El binario acepta estos comandos. Salen con código 0 si la consulta funciona.</p>
+          <p>El endpoint del daemon se define con <code>DOCKER_HOST</code>, que acepta <code>unix://</code>, <code>tcp://</code> y <code>npipe://</code>.</p>
+          <pre><code>DOCKER_HOST=unix:///run/user/1000/docker.sock cinnamon-docker</code></pre>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Comandos de la CLI" tabindex="0">
+          <table>
+            <caption class="visually-hidden">Comandos de la CLI y su salida</caption>
+            <thead>
+              <tr>
+                <th scope="col">Comando</th>
+                <th scope="col">Salida</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>cinnamon-docker --status</code></td>
+                <td>Estado del daemon Docker.</td>
+              </tr>
+              <tr>
+                <td><code>cinnamon-docker --containers</code></td>
+                <td>Contenedores del daemon.</td>
+              </tr>
+              <tr>
+                <td><code>cinnamon-docker --images</code></td>
+                <td>Imágenes locales.</td>
+              </tr>
+              <tr>
+                <td><code>cinnamon-docker --volumes</code></td>
+                <td>Volúmenes.</td>
+              </tr>
+              <tr>
+                <td><code>cinnamon-docker --help</code></td>
+                <td>Ayuda.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-band" id="seguridad" aria-labelledby="seguridad-title">
+      <div class="wrap safety-grid">
+        <div>
+          <h2 id="seguridad-title">Seguridad</h2>
+          <ul class="safety-list">
+            <li>No hay telemetría ni envío de datos.</li>
+            <li>No se ejecuta el shell del host.</li>
+            <li>La terminal corre dentro del contenedor.</li>
+            <li>Las acciones destructivas piden confirmación.</li>
+            <li>El socket de Docker da acceso root efectivo: protege los permisos del grupo <code>docker</code>.</li>
+          </ul>
+        </div>
+        <div>
+          <h2>Límites conocidos</h2>
+          <ul class="safety-list">
+            <li>La pestaña Files queda fuera de la v1.</li>
+            <li>Iniciar y detener el motor solo funciona en Linux. En macOS y Windows, la app pide iniciar Docker Desktop y esperar a que el motor de Docker esté en marcha.</li>
+            <li>Solo hay pruebas de uso en Linux.</li>
+            <li>No se soportan TLS ni contextos Docker: si se configuran, la app los rechaza con un mensaje explícito.</li>
+            <li>No se soportan registros privados. Ante un 401, ejecuta <code>docker login</code> y reintenta el pull.</li>
+            <li>En Linux la bandeja muestra menú, pero el clic izquierdo no abre la ventana por una limitación de <code>tray-icon</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p>Docker Cinnamon. Licencia MIT.</p>
+      <nav aria-label="Recursos">
+        <a href="https://github.com/Canopus44/cinnamon-docker" rel="noreferrer">Repositorio</a>
+        <a href="https://github.com/Canopus44/cinnamon-docker/releases/latest" rel="noreferrer">Releases</a>
+        <a href="https://github.com/Canopus44/cinnamon-docker/blob/main/docs/install.md" rel="noreferrer">Instalación</a>
+        <a href="https://github.com/Canopus44/cinnamon-docker/blob/main/docs/architecture.md" rel="noreferrer">Arquitectura</a>
+        <a href="https://github.com/Canopus44/cinnamon-docker/blob/main/docs/troubleshooting.md" rel="noreferrer">Problemas frecuentes</a>
+        <a href="https://github.com/Canopus44/cinnamon-docker/blob/main/LICENSE" rel="noreferrer">Licencia MIT</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="./main.js"></script>
+</body>
+</html>

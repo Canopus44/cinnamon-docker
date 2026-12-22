@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Docker Cinnamon (simbólico)">
+  <defs>
+    <mask id="spiral-cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M 256.0 236.0 C 265.2 231.2 282.0 234.7 289.8 249.3 C 297.7 263.8 293.6 288.2 274.8 301.3 C 255.9 314.3 223.4 312.8 203.2 291.3 C 183.0 269.8 179.0 229.5 200.8 200.8 C 222.7 172.2 269.5 159.6 307.4 179.1 C 345.3 198.6 369.1 249.8 354.9 296.9 C 340.6 344.1 287.8 381.3 232.3 375.2 C 176.8 369.0 124.8 318.3 120.0 256.0" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <circle cx="256" cy="256" r="176" fill="currentColor" mask="url(#spiral-cut)"/>
+</svg>
