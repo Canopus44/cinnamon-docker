@@ -1,16 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Docker Cinnamon">
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="#0E1116"/>
-  <rect x="24" y="24" width="464" height="464" rx="104" fill="none" stroke="#1D63ED" stroke-opacity="0.35" stroke-width="4"/>
-  <line x1="96" y1="40" x2="416" y2="40" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="4" stroke-linecap="round"/>
-  <g fill="#1D63ED">
-    <rect x="168" y="120" width="176" height="30" rx="15"/>
-    <rect x="168" y="166" width="176" height="30" rx="15"/>
-    <rect x="168" y="210" width="176" height="30" rx="15"/>
-  </g>
-  <path d="M366 340 L456 238 L440 340 L466 432 L366 386 Z" fill="#F2F4F7"/>
-  <ellipse cx="236" cy="352" rx="148" ry="72" fill="#F2F4F7"/>
-  <ellipse cx="176" cy="338" rx="64" ry="52" fill="#F2F4F7"/>
-  <path d="M198 414 L248 482 L282 422 Z" fill="#F2F4F7"/>
-  <circle cx="136" cy="330" r="10" fill="#F5A524"/>
-  <path d="M116 356 H158" stroke="#0E1116" stroke-opacity="0.12" stroke-width="4" stroke-linecap="round"/>
+  <rect width="512" height="512" rx="112" fill="#0E1116"/>
+  <circle cx="256" cy="256" r="176" fill="#F5A524"/>
+  <path d="M 256.0 236.0 C 265.2 231.2 282.0 234.7 289.8 249.3 C 297.7 263.8 293.6 288.2 274.8 301.3 C 255.9 314.3 223.4 312.8 203.2 291.3 C 183.0 269.8 179.0 229.5 200.8 200.8 C 222.7 172.2 269.5 159.6 307.4 179.1 C 345.3 198.6 369.1 249.8 354.9 296.9 C 340.6 344.1 287.8 381.3 232.3 375.2 C 176.8 369.0 124.8 318.3 120.0 256.0" fill="none" stroke="#0E1116" stroke-width="44" stroke-linecap="round"/>
 </svg>

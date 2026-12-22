@@ -4,6 +4,7 @@ export type TransparencyMode = "system" | "reduced";
 export type ContrastMode = "system" | "more";
 export type DefaultShell = "auto" | "/bin/bash" | "/bin/sh";
 export type LogBufferSize = 10000 | 50000 | 100000;
+export type RefreshInterval = 30000 | 60000 | 120000 | 300000;
 
 const keys = {
   theme: "cinnamon-docker.theme",
@@ -12,6 +13,7 @@ const keys = {
   contrast: "cinnamon-docker.contrast",
   shell: "cinnamon-docker.shell",
   logBuffer: "cinnamon-docker.logBuffer",
+  refreshInterval: "cinnamon-docker.refreshInterval",
 } as const;
 
 const themes: readonly ThemeMode[] = ["system", "light", "dark"];
@@ -20,6 +22,7 @@ const transparencies: readonly TransparencyMode[] = ["system", "reduced"];
 const contrasts: readonly ContrastMode[] = ["system", "more"];
 const shells: readonly DefaultShell[] = ["auto", "/bin/bash", "/bin/sh"];
 const logBuffers: readonly LogBufferSize[] = [10000, 50000, 100000];
+const refreshIntervals: readonly RefreshInterval[] = [30000, 60000, 120000, 300000];
 
 function readText<T extends string>(
   key: string,
@@ -45,6 +48,16 @@ function readLogBuffer(): LogBufferSize {
   }
 }
 
+function readRefreshInterval(): RefreshInterval {
+  if (typeof localStorage === "undefined") return 30000;
+  try {
+    const raw = Number(localStorage.getItem(keys.refreshInterval));
+    return refreshIntervals.includes(raw as RefreshInterval) ? (raw as RefreshInterval) : 30000;
+  } catch {
+    return 30000;
+  }
+}
+
 function persist(key: string, value: string | number): void {
   try {
     localStorage.setItem(key, String(value));
@@ -61,6 +74,7 @@ let transparencyMode = $state<TransparencyMode>(
 let contrastMode = $state<ContrastMode>(readText(keys.contrast, contrasts, "system"));
 let defaultShell = $state<DefaultShell>(readText(keys.shell, shells, "auto"));
 let logBuffer = $state<LogBufferSize>(readLogBuffer());
+let refreshInterval = $state<RefreshInterval>(readRefreshInterval());
 
 let listening = false;
 
@@ -152,6 +166,9 @@ export const settings = {
   get logBuffer(): LogBufferSize {
     return logBuffer;
   },
+  get refreshInterval(): RefreshInterval {
+    return refreshInterval;
+  },
 
   apply(): void {
     watchMedia();
@@ -190,5 +207,11 @@ export const settings = {
   setLogBuffer(size: LogBufferSize): void {
     logBuffer = size;
     persist(keys.logBuffer, size);
+  },
+
+  setRefreshInterval(value: RefreshInterval): void {
+    if (!refreshIntervals.includes(value)) return;
+    refreshInterval = value;
+    persist(keys.refreshInterval, value);
   },
 };

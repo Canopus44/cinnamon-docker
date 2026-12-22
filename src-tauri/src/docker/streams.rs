@@ -2,6 +2,7 @@
 
 use crate::docker::DockerClient;
 use crate::error::AppError;
+use crate::util::{timed, ACTION_TIMEOUT_SECS};
 use bollard::container::LogOutput;
 use bollard::exec::{CreateExecOptions, ResizeExecOptions, StartExecOptions, StartExecResults};
 use bollard::models::{ContainerStatsResponse, EventMessage};
@@ -54,6 +55,13 @@ impl LogEvent {
             message: None,
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedLogDto {
+    pub path: String,
+    pub bytes: u64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -218,6 +226,26 @@ pub async fn run_logs(
             }
         }
     }
+}
+
+/// Recolecta logs no-follow de stdout y stderr en un solo texto.
+pub async fn collect_logs(
+    client: &DockerClient,
+    container_id: &str,
+    timestamps: bool,
+    tail: u32,
+) -> Result<String, AppError> {
+    let options = logs_options(false, timestamps, Some(tail));
+    let mut stream = client.raw().logs(container_id, Some(options));
+    timed(ACTION_TIMEOUT_SECS, async move {
+        let mut output = String::new();
+        while let Some(item) = stream.next().await {
+            let (_, text) = log_parts(item?);
+            output.push_str(&text);
+        }
+        Ok(output)
+    })
+    .await
 }
 
 /// CPU en porcentaje a partir de los deltas del propio muestreo.

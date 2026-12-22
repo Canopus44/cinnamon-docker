@@ -2,9 +2,9 @@
   import { SearchAddon } from "@xterm/addon-search";
   import { Terminal } from "@xterm/xterm";
   import "@xterm/xterm/css/xterm.css";
-  import { ArrowDown, ArrowUp, ChevronsDown, Copy, Eraser } from "lucide-svelte";
+  import { ArrowDown, ArrowUp, ChevronsDown, Copy, Download, Eraser } from "lucide-svelte";
   import { onMount } from "svelte";
-  import { normalizeError } from "../../../api/client";
+  import { exportContainerLogs, normalizeError } from "../../../api/client";
   import { logsStart, logsStop } from "../../../api/streams";
   import type { AppError, LogEvent } from "../../../api/types";
   import Button from "../../../components/Button.svelte";
@@ -31,6 +31,7 @@
   let autoScroll = $state(true);
   let streaming = $state(false);
   let error = $state<AppError | null>(null);
+  let exporting = $state(false);
 
   let term: Terminal | null = null;
   let searchAddon: SearchAddon | null = null;
@@ -149,6 +150,59 @@
     }
   }
 
+  function bufferText(): string {
+    const terminal = term;
+    if (!terminal) return "";
+    const buffer = terminal.buffer.active;
+    const lines: string[] = [];
+    for (let index = 0; index < buffer.length; index += 1) {
+      lines.push(buffer.getLine(index)?.translateToString(true) ?? "");
+    }
+    return lines.join("\n").trimEnd();
+  }
+
+  async function copyAll(): Promise<void> {
+    const text = bufferText();
+    if (!text) {
+      toasts.push({ kind: "info", title: "No hay logs para copiar" });
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      toasts.push({ kind: "success", title: "Logs copiados" });
+    } catch {
+      toasts.push({ kind: "error", title: "No se pudieron copiar los logs" });
+    }
+  }
+
+  async function exportLogs(): Promise<void> {
+    if (exporting) return;
+    exporting = true;
+
+    try {
+      const exported = await exportContainerLogs(containerId, timestamps, settings.logBuffer);
+      if (exported.bytes === 0) {
+        toasts.push({
+          kind: "info",
+          title: "El contenedor no tiene logs",
+          message: exported.path,
+        });
+        return;
+      }
+      toasts.push({ kind: "success", title: "Logs exportados", message: exported.path });
+    } catch (caught) {
+      const failure = normalizeError(caught);
+      toasts.push({
+        kind: "error",
+        title: failure.message,
+        message: [failure.detail, failure.action].filter(Boolean).join(" ") || undefined,
+      });
+    } finally {
+      exporting = false;
+    }
+  }
+
   function findNext(): void {
     const value = query.trim();
     if (value) searchAddon?.findNext(value, { incremental: true });
@@ -234,6 +288,28 @@
       <IconButton label="Limpiar logs" title="Limpiar logs" onclick={clearTerminal}>
         <Eraser class="icon icon--sm" aria-hidden="true" />
       </IconButton>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={exporting}
+        onclick={() => void copyAll()}
+        title={`Copia hasta las últimas ${settings.logBuffer} líneas del buffer del terminal`}
+      >
+        Copiar todo
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        loading={exporting}
+        ariaLabel={exporting ? "Exportando logs" : "Exportar logs"}
+        onclick={() => void exportLogs()}
+        title={`Exporta hasta las últimas ${settings.logBuffer} líneas del buffer configurado; no es un historial ilimitado`}
+      >
+        {#snippet icon()}
+          <Download class="icon icon--sm" aria-hidden="true" />
+        {/snippet}
+        Exportar
+      </Button>
     {/snippet}
   </Toolbar>
 

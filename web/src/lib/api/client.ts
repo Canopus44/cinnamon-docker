@@ -6,11 +6,20 @@ import type {
   ContainerDto,
   CreateContainerSpec,
   CreatedContainerDto,
+  CreatedNetworkDto,
+  CreateNetworkSpec,
   DaemonStatus,
+  ExportedLogDto,
   ImageDto,
   ImageHistoryDto,
   JsonValue,
+  NetworkDetailDto,
+  NetworkDto,
+  NetworkPruneResultDto,
   PruneResultDto,
+  SystemDiskUsageDto,
+  SystemPruneRequest,
+  SystemPruneResultDto,
   VolumeDto,
 } from "./types";
 
@@ -177,4 +186,52 @@ export function volumesPrune(): Promise<PruneResultDto> {
 
 export function volumeUsage(name: string): Promise<string[]> {
   return invokeCommand<string[]>("volume_usage", { name });
+}
+
+export function networksList(): Promise<NetworkDto[]> {
+  return invokeCommand<NetworkDto[]>("networks_list");
+}
+
+export function networkInspect(name: string): Promise<NetworkDetailDto> {
+  return invokeCommand<NetworkDetailDto>("network_inspect", { name });
+}
+
+export function networkCreate(spec: CreateNetworkSpec): Promise<CreatedNetworkDto> {
+  return invokeCommand<CreatedNetworkDto>("network_create", { spec });
+}
+
+export function networkRemove(name: string): Promise<void> {
+  return invokeCommand<void>("network_remove", { name });
+}
+
+export function networksPrune(): Promise<NetworkPruneResultDto> {
+  return invokeCommand<NetworkPruneResultDto>("networks_prune");
+}
+
+export function networkConnect(name: string, container: string): Promise<void> {
+  return invokeCommand<void>("network_connect", { name, container });
+}
+
+export function networkDisconnect(
+  name: string,
+  container: string,
+  force: boolean,
+): Promise<void> {
+  return invokeCommand<void>("network_disconnect", { name, container, force });
+}
+
+export function systemDf(): Promise<SystemDiskUsageDto> {
+  return invokeCommand<SystemDiskUsageDto>("system_df");
+}
+
+export function systemPrune(request: SystemPruneRequest): Promise<SystemPruneResultDto> {
+  return invokeCommand<SystemPruneResultDto>("system_prune", { request });
+}
+
+export function exportContainerLogs(
+  id: string,
+  timestamps: boolean,
+  tail: number,
+): Promise<ExportedLogDto> {
+  return invokeCommand<ExportedLogDto>("export_container_logs", { id, timestamps, tail });
 }

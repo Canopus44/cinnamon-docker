@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Boxes, HardDrive, Info, Layers, Settings } from "lucide-svelte";
+  import { Boxes, HardDrive, Info, Layers, Network, Settings } from "lucide-svelte";
   import { router } from "../router/router.svelte";
   import Tooltip from "./Tooltip.svelte";
 
@@ -7,6 +7,7 @@
     { section: "containers", label: "Contenedores", href: "#/containers", icon: Boxes },
     { section: "images", label: "Imágenes", href: "#/images", icon: Layers },
     { section: "volumes", label: "Volúmenes", href: "#/volumes", icon: HardDrive },
+    { section: "networks", label: "Redes", href: "#/networks", icon: Network },
   ] as const;
 
   const secondary = [

@@ -31,6 +31,7 @@
   import InspectTab from "./containers/detail/InspectTab.svelte";
   import LogsTab from "./containers/detail/LogsTab.svelte";
   import StatsTab from "./containers/detail/StatsTab.svelte";
+  import SummaryTab from "./containers/detail/SummaryTab.svelte";
   import TerminalTab from "./containers/detail/TerminalTab.svelte";
 
   type ActionKind = "start" | "stop" | "restart" | "pause" | "unpause";
@@ -52,6 +53,7 @@
   };
 
   const tabs: TabItem[] = [
+    { id: "resumen", label: "Resumen" },
     { id: "logs", label: "Logs" },
     { id: "inspect", label: "Inspect" },
     { id: "terminal", label: "Terminal" },
@@ -337,7 +339,9 @@
       onchange={(value) => goToTab(value)}
     >
       {#snippet panel(value)}
-        {#if value === "logs"}
+        {#if value === "resumen"}
+          <SummaryTab containerId={container.id} {container} />
+        {:else if value === "logs"}
           <LogsTab containerId={container.id} running={container.state === "running"} />
         {:else if value === "inspect"}
           <InspectTab containerId={container.id} />

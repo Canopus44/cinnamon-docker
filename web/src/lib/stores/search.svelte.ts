@@ -4,6 +4,7 @@ let queries = $state<Record<ResourceSection, string>>({
   containers: "",
   images: "",
   volumes: "",
+  networks: "",
 });
 
 let focusRequest = $state(0);

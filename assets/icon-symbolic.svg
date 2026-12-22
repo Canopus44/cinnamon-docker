@@ -1,17 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Docker Cinnamon (simbólico)">
   <defs>
-    <mask id="cut">
-      <g fill="#fff">
-        <rect x="168" y="120" width="176" height="30" rx="15"/>
-        <rect x="168" y="166" width="176" height="30" rx="15"/>
-        <rect x="168" y="210" width="176" height="30" rx="15"/>
-        <path d="M366 340 L456 238 L440 340 L466 432 L366 386 Z"/>
-        <ellipse cx="236" cy="352" rx="148" ry="72"/>
-        <ellipse cx="176" cy="338" rx="64" ry="52"/>
-        <path d="M198 414 L248 482 L282 422 Z"/>
-      </g>
-      <circle cx="136" cy="330" r="14" fill="#000"/>
+    <mask id="spiral-cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M 256.0 236.0 C 265.2 231.2 282.0 234.7 289.8 249.3 C 297.7 263.8 293.6 288.2 274.8 301.3 C 255.9 314.3 223.4 312.8 203.2 291.3 C 183.0 269.8 179.0 229.5 200.8 200.8 C 222.7 172.2 269.5 159.6 307.4 179.1 C 345.3 198.6 369.1 249.8 354.9 296.9 C 340.6 344.1 287.8 381.3 232.3 375.2 C 176.8 369.0 124.8 318.3 120.0 256.0" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round"/>
     </mask>
   </defs>
-  <rect width="512" height="512" fill="currentColor" mask="url(#cut)"/>
+  <circle cx="256" cy="256" r="176" fill="currentColor" mask="url(#spiral-cut)"/>
 </svg>

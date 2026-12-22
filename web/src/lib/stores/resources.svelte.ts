@@ -1,8 +1,14 @@
-import { containersList, imagesList, normalizeError, volumesList } from "../api/client";
-import type { AppError, ContainerDto, ImageDto, VolumeDto } from "../api/types";
+import {
+  containersList,
+  imagesList,
+  networksList,
+  normalizeError,
+  volumesList,
+} from "../api/client";
+import type { AppError, ContainerDto, ImageDto, NetworkDto, VolumeDto } from "../api/types";
 import { daemon } from "./daemon.svelte";
 
-export const resourceSections = ["containers", "images", "volumes"] as const;
+export const resourceSections = ["containers", "images", "volumes", "networks"] as const;
 
 export type ResourceSection = (typeof resourceSections)[number];
 
@@ -17,17 +23,20 @@ const emptyFlags = (): SectionFlags => ({
   containers: false,
   images: false,
   volumes: false,
+  networks: false,
 });
 
 const emptyErrors = (): SectionErrors => ({
   containers: null,
   images: null,
   volumes: null,
+  networks: null,
 });
 
 let containers = $state<ContainerDto[]>([]);
 let images = $state<ImageDto[]>([]);
 let volumes = $state<VolumeDto[]>([]);
+let networks = $state<NetworkDto[]>([]);
 let loading = $state<SectionFlags>(emptyFlags());
 let errors = $state<SectionErrors>(emptyErrors());
 
@@ -45,6 +54,7 @@ function clear(section: ResourceSection) {
   if (section === "containers") containers = [];
   if (section === "images") images = [];
   if (section === "volumes") volumes = [];
+  if (section === "networks") networks = [];
   setError(section, null);
 }
 
@@ -64,8 +74,10 @@ async function load(section: ResourceSection): Promise<void> {
       containers = await containersList();
     } else if (section === "images") {
       images = await imagesList();
-    } else {
+    } else if (section === "volumes") {
       volumes = await volumesList();
+    } else {
+      networks = await networksList();
     }
   } catch (error) {
     setError(section, normalizeError(error));
@@ -85,6 +97,9 @@ export const resources = {
   get volumes(): VolumeDto[] {
     return volumes;
   },
+  get networks(): NetworkDto[] {
+    return networks;
+  },
   get loading(): SectionFlags {
     return loading;
   },
@@ -101,8 +116,16 @@ export const resources = {
   loadVolumes(): Promise<void> {
     return load("volumes");
   },
+  loadNetworks(): Promise<void> {
+    return load("networks");
+  },
   loadAll(): Promise<void[]> {
-    return Promise.all([load("containers"), load("images"), load("volumes")]);
+    return Promise.all([
+      load("containers"),
+      load("images"),
+      load("volumes"),
+      load("networks"),
+    ]);
   },
   refresh(section: ResourceSection): Promise<void> {
     return load(section);

@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { router } from "../router/router.svelte";
   import { daemon } from "../stores/daemon.svelte";
-  import { isResourceSection, resources } from "../stores/resources.svelte";
+  import { isResourceSection, resources, type ResourceSection } from "../stores/resources.svelte";
   import { search } from "../stores/search.svelte";
   import DaemonPopover from "./DaemonPopover.svelte";
   import IconButton from "./IconButton.svelte";
@@ -15,10 +15,11 @@
 
   let { onopenshortcuts }: Props = $props();
 
-  const placeholders: Record<"containers" | "images" | "volumes", string> = {
+  const placeholders: Record<ResourceSection, string> = {
     containers: "Buscar contenedores",
     images: "Buscar imágenes",
     volumes: "Buscar volúmenes",
+    networks: "Buscar redes",
   };
 
   const section = $derived(router.route.section);

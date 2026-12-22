@@ -2,6 +2,7 @@ export const routeSections = [
   "containers",
   "images",
   "volumes",
+  "networks",
   "settings",
   "about",
 ] as const;
@@ -41,7 +42,7 @@ function parseHash(hash: string): Route | null {
     return segments.length === 1 ? { section: head, id: null, tab: null } : null;
   }
 
-  if (head === "images" || head === "volumes") {
+  if (head === "images" || head === "volumes" || head === "networks") {
     if (segments.length === 1) return { section: head, id: null, tab: null };
     if (segments.length !== 2) return null;
     const id = decode(segments[1] ?? "");

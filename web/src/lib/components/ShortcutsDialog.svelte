@@ -12,6 +12,7 @@
     { keys: "1", label: "Ir a Contenedores" },
     { keys: "2", label: "Ir a Imágenes" },
     { keys: "3", label: "Ir a Volúmenes" },
+    { keys: "4", label: "Ir a Redes" },
     { keys: "Ctrl/Cmd + R", label: "Actualizar los datos" },
     { keys: "?", label: "Ver estos atajos" },
     { keys: "Esc", label: "Cerrar o volver" },

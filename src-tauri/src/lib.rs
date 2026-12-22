@@ -104,6 +104,15 @@ pub fn run() {
             commands::volumes::volume_remove,
             commands::volumes::volumes_prune,
             commands::volumes::volume_usage,
+            commands::networks::networks_list,
+            commands::networks::network_inspect,
+            commands::networks::network_create,
+            commands::networks::network_remove,
+            commands::networks::networks_prune,
+            commands::networks::network_connect,
+            commands::networks::network_disconnect,
+            commands::system::system_df,
+            commands::system::system_prune,
             commands::streams::logs_start,
             commands::streams::logs_stop,
             commands::streams::stats_start,
@@ -114,6 +123,7 @@ pub fn run() {
             commands::streams::terminal_close,
             commands::streams::image_pull,
             commands::streams::image_pull_cancel,
+            commands::streams::export_container_logs,
             commands::streams::streams_stop_all,
         ])
         .run(tauri::generate_context!());

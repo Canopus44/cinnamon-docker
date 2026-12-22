@@ -13,11 +13,13 @@
     type DefaultShell,
     type LogBufferSize,
     type MotionMode,
+    type RefreshInterval,
     type ThemeMode,
     type TransparencyMode,
   } from "../stores/settings.svelte";
   import { toasts } from "../stores/toasts.svelte";
   import EngineSection from "./settings/EngineSection.svelte";
+  import StorageSection from "./settings/StorageSection.svelte";
 
   const themeValues = ["system", "light", "dark"] as const;
   const motionValues = ["system", "reduced"] as const;
@@ -25,6 +27,7 @@
   const contrastValues = ["system", "more"] as const;
   const shellValues = ["auto", "/bin/bash", "/bin/sh"] as const;
   const logValues = [10000, 50000, 100000] as const;
+  const refreshValues = [30000, 60000, 120000, 300000] as const;
 
   const themeOptions = [
     { value: "system", label: "Sistema" },
@@ -57,6 +60,13 @@
     { value: "10000", label: "10 000 líneas" },
     { value: "50000", label: "50 000 líneas" },
     { value: "100000", label: "100 000 líneas" },
+  ];
+
+  const refreshOptions = [
+    { value: "30000", label: "30 s" },
+    { value: "60000", label: "1 min" },
+    { value: "120000", label: "2 min" },
+    { value: "300000", label: "5 min" },
   ];
 
   let quitOpen = $state(false);
@@ -94,6 +104,13 @@
   function setLogBuffer(value: string): void {
     const size = Number(value);
     if (isOneOf<LogBufferSize>(size, logValues)) settings.setLogBuffer(size);
+  }
+
+  function setRefreshInterval(value: string): void {
+    const interval = Number(value);
+    if (isOneOf<RefreshInterval>(interval, refreshValues)) {
+      settings.setRefreshInterval(interval);
+    }
   }
 
   async function quit(): Promise<void> {
@@ -223,6 +240,22 @@
     </div>
   </section>
 
+  <section class="settings__section" aria-labelledby="settings-refresh">
+    <h2 class="settings__title" id="settings-refresh">Actualización</h2>
+
+    <div class="settings__row">
+      <div class="settings__field">
+        <Select
+          label="Auto-refresco"
+          options={refreshOptions}
+          value={String(settings.refreshInterval)}
+          hint="Frecuencia con la que se recargan los recursos cuando no hay eventos del daemon."
+          onchange={setRefreshInterval}
+        />
+      </div>
+    </div>
+  </section>
+
   <section class="settings__section" aria-labelledby="settings-docker">
     <h2 class="settings__title" id="settings-docker">Docker</h2>
 
@@ -268,6 +301,11 @@
         Reintentar
       </Button>
     </div>
+  </section>
+
+  <section class="settings__section" aria-labelledby="settings-storage">
+    <h2 class="settings__title" id="settings-storage">Almacenamiento</h2>
+    <StorageSection />
   </section>
 
   {#if canManageEngine}

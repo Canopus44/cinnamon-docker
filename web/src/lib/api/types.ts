@@ -87,6 +87,84 @@ export type PruneResultDto = {
   spaceReclaimed: number;
 };
 
+export type NetworkDto = {
+  id: string;
+  name: string;
+  driver: string;
+  scope: string;
+  created: string | null;
+  internal: boolean;
+  attachable: boolean;
+  ingress: boolean;
+  enableIpv4: boolean | null;
+  enableIpv6: boolean | null;
+  subnets: string[];
+  gateways: string[];
+  labels: Record<string, string>;
+};
+
+export type NetworkContainerDto = {
+  id: string;
+  name: string;
+  ipv4Address: string | null;
+  ipv6Address: string | null;
+};
+
+export type NetworkDetailDto = {
+  network: NetworkDto;
+  containers: NetworkContainerDto[];
+  options: Record<string, string>;
+};
+
+export type CreateNetworkSpec = {
+  name: string;
+  driver: string | null;
+  internal: boolean;
+  attachable: boolean;
+  labels: Record<string, string>;
+};
+
+export type CreatedNetworkDto = {
+  id: string;
+  warning: string | null;
+};
+
+export type NetworkPruneResultDto = {
+  deleted: string[];
+};
+
+export type UsageCategoryDto = {
+  total: number;
+  reclaimable: number;
+  items: number;
+};
+
+export type SystemDiskUsageDto = {
+  images: UsageCategoryDto;
+  containers: UsageCategoryDto;
+  volumes: UsageCategoryDto;
+  buildCache: UsageCategoryDto;
+};
+
+export type SystemPruneRequest = {
+  containers: boolean;
+  networks: boolean;
+  buildCache: boolean;
+};
+
+export type SystemPruneResultDto = {
+  containersDeleted: string[];
+  networksDeleted: string[];
+  buildCacheDeleted: string[];
+  spaceReclaimed: number;
+  warnings: string[];
+};
+
+export type ExportedLogDto = {
+  path: string;
+  bytes: number;
+};
+
 export type BulkFailure = {
   id: string;
   error: AppError;

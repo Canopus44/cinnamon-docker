@@ -12,29 +12,44 @@
   import ContainersScreen from "./lib/screens/ContainersScreen.svelte";
   import ImageDetailScreen from "./lib/screens/ImageDetailScreen.svelte";
   import ImagesScreen from "./lib/screens/ImagesScreen.svelte";
+  import NetworkDetailScreen from "./lib/screens/NetworkDetailScreen.svelte";
+  import NetworksScreen from "./lib/screens/NetworksScreen.svelte";
   import SettingsScreen from "./lib/screens/SettingsScreen.svelte";
   import VolumeDetailScreen from "./lib/screens/VolumeDetailScreen.svelte";
   import VolumesScreen from "./lib/screens/VolumesScreen.svelte";
   import { daemon } from "./lib/stores/daemon.svelte";
-  import { isResourceSection, resources } from "./lib/stores/resources.svelte";
+  import {
+    isResourceSection,
+    resources,
+    type ResourceSection,
+  } from "./lib/stores/resources.svelte";
   import { search } from "./lib/stores/search.svelte";
   import { settings } from "./lib/stores/settings.svelte";
   import { toasts } from "./lib/stores/toasts.svelte";
 
   const fallbackInterval = 10_000;
-  const refreshEvery = 3;
   const eventDebounce = 120;
+
+  const eventSections: Record<string, ResourceSection> = {
+    container: "containers",
+    image: "images",
+    volume: "volumes",
+    network: "networks",
+  };
 
   let shortcutsOpen = $state(false);
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
   let fallbackTimer: ReturnType<typeof setInterval> | null = null;
   let unlisteners: UnlistenFn[] = [];
   let disposed = false;
+  let lastRefresh = Date.now();
+  const pendingRefresh = new Set<ResourceSection>();
 
   const section = $derived(router.route.section);
   const detail = $derived(router.route.id !== null);
 
   function refreshActive(): void {
+    lastRefresh = Date.now();
     if (isResourceSection(section)) {
       if (daemon.isRunning) void resources.refresh(section);
       else void daemon.retry();
@@ -43,12 +58,18 @@
     void daemon.refresh(true);
   }
 
-  function onDockerEvent(): void {
+  function onDockerEvent(event: DockerEvent): void {
+    const mapped = eventSections[event.eventType];
+    if (mapped) pendingRefresh.add(mapped);
+    const active = router.route.section;
+    if (isResourceSection(active)) pendingRefresh.add(active);
+
     if (refreshTimer !== null) clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
-      const active = router.route.section;
-      if (isResourceSection(active)) void resources.refresh(active);
+      const sections = [...pendingRefresh];
+      pendingRefresh.clear();
+      for (const target of sections) void resources.refresh(target);
     }, eventDebounce);
   }
 
@@ -133,6 +154,11 @@
 
     if (event.key === "3") {
       router.navigate("#/volumes");
+      return;
+    }
+
+    if (event.key === "4") {
+      router.navigate("#/networks");
     }
   }
 
@@ -147,13 +173,11 @@
       });
   }
 
-  let fallbackTicks = 0;
-
   onMount(() => {
     settings.apply();
     void daemon.refresh();
 
-    register(listen<DockerEvent>("docker://event", () => onDockerEvent()));
+    register(listen<DockerEvent>("docker://event", (event) => onDockerEvent(event.payload)));
     register(
       listen<DaemonStatus>("daemon://status", (event) => daemon.apply(event.payload)),
     );
@@ -167,13 +191,13 @@
     register(listen("single-instance", () => onSingleInstance()));
 
     fallbackTimer = setInterval(() => {
-      fallbackTicks += 1;
       if (!daemon.isRunning) {
         void daemon.retry();
         return;
       }
-      if (fallbackTicks % refreshEvery !== 0) return;
       if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRefresh < settings.refreshInterval) return;
+      lastRefresh = Date.now();
       const active = router.route.section;
       if (isResourceSection(active)) void resources.refresh(active);
     }, fallbackInterval);
@@ -189,6 +213,7 @@
         clearTimeout(refreshTimer);
         refreshTimer = null;
       }
+      pendingRefresh.clear();
       if (fallbackTimer !== null) {
         clearInterval(fallbackTimer);
         fallbackTimer = null;
@@ -243,6 +268,12 @@
       <VolumeDetailScreen />
     {:else}
       <VolumesScreen />
+    {/if}
+  {:else if section === "networks"}
+    {#if detail}
+      <NetworkDetailScreen />
+    {:else}
+      <NetworksScreen />
     {/if}
   {:else if section === "settings"}
     <SettingsScreen />

@@ -1,6 +1,8 @@
 //! Comandos Tauri de streams: logs, stats, terminal, pull y eventos globales.
 
-use crate::docker::streams::{self, DockerEvent, LogEvent, PullEvent, StatsEvent, TerminalEvent};
+use crate::docker::streams::{
+    self, DockerEvent, ExportedLogDto, LogEvent, PullEvent, StatsEvent, TerminalEvent,
+};
 use crate::docker::system;
 use crate::docker::DockerClient;
 use crate::error::AppError;
@@ -8,7 +10,10 @@ use crate::state::{AppState, Session};
 use futures_util::StreamExt;
 use serde_json::json;
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::mpsc;
@@ -47,6 +52,126 @@ pub async fn logs_start(
 #[tauri::command]
 pub async fn logs_stop(state: State<'_, AppState>, session_id: String) -> Result<(), AppError> {
     state.sessions().stop(&session_id).await
+}
+
+const EXPORT_TAIL_DEFAULT: u32 = 10_000;
+const EXPORT_TAIL_MAX: u32 = 100_000;
+const EXPORT_ID_MAX_CHARS: usize = 64;
+
+fn validate_export_id(id: &str) -> Result<String, AppError> {
+    let trimmed = id.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::invalid_input(
+            "El contenedor no puede estar vacío",
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+fn resolve_export_tail(tail: Option<u32>) -> Result<u32, AppError> {
+    match tail {
+        Some(0) => Err(AppError::invalid_input(
+            "El número de líneas a exportar debe ser mayor que cero",
+        )),
+        Some(value) => Ok(value.min(EXPORT_TAIL_MAX)),
+        None => Ok(EXPORT_TAIL_DEFAULT),
+    }
+}
+
+/// Deja solo caracteres seguros para un nombre de archivo.
+fn sanitize_id(id: &str) -> String {
+    let sanitized: String = id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+        .take(EXPORT_ID_MAX_CHARS)
+        .collect();
+    if sanitized.is_empty() {
+        "container".to_string()
+    } else {
+        sanitized
+    }
+}
+
+fn export_file_name(id: &str, unix_secs: u64) -> String {
+    format!("cinnamon-docker-logs-{}-{unix_secs}.log", sanitize_id(id))
+}
+
+fn create_unique_log_file(
+    dir: &Path,
+    id: &str,
+    unix_secs: u64,
+) -> Result<(PathBuf, std::fs::File), AppError> {
+    let base = export_file_name(id, unix_secs);
+    let stem = base.strip_suffix(".log").unwrap_or(&base);
+    for attempt in 0u32..1000 {
+        let name = if attempt == 0 {
+            base.clone()
+        } else {
+            format!("{stem}-{attempt}.log")
+        };
+        let path = dir.join(&name);
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(AppError::internal(
+                    "No se pudo crear el archivo de logs",
+                    Some(format!("{}: {error}", path.display())),
+                ))
+            }
+        }
+    }
+    Err(AppError::conflict(Some(
+        "Se agotaron los nombres disponibles para exportar los logs".to_string(),
+    )))
+}
+
+#[tauri::command]
+pub async fn export_container_logs(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    timestamps: bool,
+    tail: Option<u32>,
+) -> Result<ExportedLogDto, AppError> {
+    let id = validate_export_id(&id)?;
+    let tail = resolve_export_tail(tail)?;
+    let client = state.client().await?;
+    let content = streams::collect_logs(&client, &id, timestamps, tail).await?;
+
+    let dir = app.path().download_dir().map_err(|error| {
+        AppError::internal(
+            "No se pudo localizar la carpeta de Descargas",
+            Some(error.to_string()),
+        )
+    })?;
+    if !dir.exists() {
+        std::fs::create_dir_all(&dir).map_err(|error| {
+            AppError::internal(
+                "No se pudo crear la carpeta de Descargas",
+                Some(format!("{}: {error}", dir.display())),
+            )
+        })?;
+    }
+
+    let unix_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or_default();
+    let (path, mut file) = create_unique_log_file(&dir, &id, unix_secs)?;
+    if let Err(error) = file.write_all(content.as_bytes()) {
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+        return Err(AppError::internal(
+            "No se pudo escribir el archivo de logs",
+            Some(format!("{}: {error}", path.display())),
+        ));
+    }
+
+    Ok(ExportedLogDto {
+        path: path.to_string_lossy().into_owned(),
+        bytes: content.len() as u64,
+    })
 }
 
 #[tauri::command]
@@ -257,6 +382,7 @@ async fn drain_events(
             "container".to_string(),
             "image".to_string(),
             "volume".to_string(),
+            "network".to_string(),
         ],
     );
     let options = bollard::query_parameters::EventsOptions {
@@ -277,4 +403,89 @@ async fn drain_events(
         }
     }
     (events, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        create_unique_log_file, export_file_name, resolve_export_tail, sanitize_id,
+        validate_export_id, EXPORT_TAIL_DEFAULT, EXPORT_TAIL_MAX,
+    };
+    use crate::docker::streams::ExportedLogDto;
+
+    #[test]
+    fn id_vacio_es_invalid_input() {
+        assert_eq!(validate_export_id("  ").unwrap_err().code, "invalidInput");
+        assert_eq!(validate_export_id(" abc ").unwrap(), "abc");
+    }
+
+    #[test]
+    fn tail_por_defecto_cap_y_cero_rechazado() {
+        assert_eq!(resolve_export_tail(None).unwrap(), EXPORT_TAIL_DEFAULT);
+        assert_eq!(resolve_export_tail(Some(999_999)).unwrap(), EXPORT_TAIL_MAX);
+        assert_eq!(resolve_export_tail(Some(50)).unwrap(), 50);
+        assert_eq!(
+            resolve_export_tail(Some(0)).unwrap_err().code,
+            "invalidInput"
+        );
+    }
+
+    #[test]
+    fn saneado_elimina_rutas_y_puntos() {
+        for input in ["../../etc/passwd", "a/b\\c", "..", "a b;rm -rf /"] {
+            let name = export_file_name(input, 1_700_000_000);
+            assert!(name.starts_with("cinnamon-docker-logs-"));
+            assert!(name.ends_with("-1700000000.log"));
+            assert!(!name.contains(".."));
+            assert!(!name.contains('/'));
+            assert!(!name.contains('\\'));
+            let safe = sanitize_id(input);
+            assert!(safe
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+        }
+        assert_eq!(sanitize_id("../../"), "container");
+        assert_eq!(sanitize_id(&"a".repeat(200)).len(), 64);
+    }
+
+    #[test]
+    fn crea_archivo_nuevo_con_sufijo_si_colisiona() {
+        let dir =
+            std::env::temp_dir().join(format!("cinnamon-docker-logs-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("crear dir temporal");
+
+        let (first_path, _first) =
+            create_unique_log_file(&dir, "abc/../def", 123).expect("primer archivo");
+        let (second_path, _second) =
+            create_unique_log_file(&dir, "abc/../def", 123).expect("segundo archivo");
+        assert_ne!(first_path, second_path);
+        assert!(first_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with("-123.log")));
+        assert!(second_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with("-123-1.log")));
+        assert!(second_path
+            .parent()
+            .is_some_and(|parent| parent == dir.as_path()));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn dto_exportado_serializa_en_camel_case() {
+        let dto = ExportedLogDto {
+            path: "/home/user/Descargas/log.log".to_string(),
+            bytes: 42,
+        };
+        let value = serde_json::to_value(&dto).expect("debe serializar");
+        assert_eq!(
+            value.get("path").and_then(|v| v.as_str()),
+            Some("/home/user/Descargas/log.log")
+        );
+        assert_eq!(value.get("bytes").and_then(|v| v.as_u64()), Some(42));
+    }
 }
