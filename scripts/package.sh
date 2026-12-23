@@ -10,8 +10,11 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 cd "$root"
-npm run build
-cargo build --release --locked -j 2 --manifest-path src-tauri/Cargo.toml
+npx --no-install tauri build --no-bundle
+if ! grep -a -qE 'assets/index-[A-Za-z0-9_-]+\.js' src-tauri/target/release/cinnamon-docker; then
+    echo "Error: el binario no lleva el frontend embebido; no se empaqueta." >&2
+    exit 1
+fi
 
 pkg="$stage/$name"
 mkdir -p "$pkg/packaging"
